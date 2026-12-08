@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 
-<title>Eagles Game Days and Philadelphia Crashes, 2011-2024</title>
+<title>Game-day mayhem</title>
 <style>
 /* Default styles provided by pandoc.
 ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -87,7 +87,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
-<h1 class="title">Eagles Game Days and Philadelphia Crashes, 2011-2024</h1>
+<h1 class="title">Game-day mayhem</h1>
+<p class="subtitle lead">Go Birds, No Swerves! Using a Negative Binomial model to predict traffic crashes on Eagles game days</p>
 </div>
 
 
@@ -104,6 +105,61 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
+<section id="problem-statement-crashes-after-football-games" class="level1">
+<h1>Problem statement: Crashes after football games</h1>
+<p>Big Eagles games bring crowds, celebrations and drinking onto Philadelphia’s streets, and some of them end in crashes.</p>
+<p>Philadelphia has joined the <strong>Vision Zero</strong> initiative to eliminate traffic deaths and serious injuries, so knowing where and when game days raise crash risk is directly useful to the city.</p>
+</section>
+<section id="how-can-modeling-help" class="level1">
+<h1>How can modeling help?</h1>
+<p>Earlier work predicts traffic congestion after big sporting events (<a href="https://storymaps.arcgis.com/stories/3bf6d7127eac44ef9535fa49c4b6f814">ArcGIS StoryMap</a>). We focus on crashes instead, with special attention to major routes serving the Linc (Broad Street, Pattison Avenue, Packer Avenue, I-95 and I-76) (<a href="https://philly-injury-law.com/blog/do-eagles-game-days-lead-to-more-philadelphia-crashes/">Philly Injury Law</a>).</p>
+<p>The output is a model that predicts crashes per ___ft hexagonal grid cell on game days, added up to the city’s 65 Police Service Areas (PSAs) so it can be used for game-day deployment of traffic, signal and EMS resources.</p>
+<section id="pipeline" class="level2">
+<h2 class="anchored" data-anchor-id="pipeline">Pipeline</h2>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 9%">
+<col style="width: 90%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>n</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>Pull data</td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>Extract Eagles game days vs normal days</td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>Compare Eagle game days vs normal days</td>
+</tr>
+<tr class="even">
+<td>4</td>
+<td>LISA hotspots</td>
+</tr>
+<tr class="odd">
+<td>5</td>
+<td>Add predictors for Poisson distribution</td>
+</tr>
+<tr class="even">
+<td>6</td>
+<td>Check relevance of Poisson distribution</td>
+</tr>
+<tr class="odd">
+<td>7</td>
+<td>Fit poisson/negative binomial and aggregate to Police Service Areas</td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
 <section id="setting-up-environment" class="level1">
 <h1>Setting up environment</h1>
 <div class="cell">
@@ -149,7 +205,7 @@ Attaching package: 'jsonlite'</code></pre>
 </div>
 </section>
 <section id="use-carto-sql-and-arcgis-api-to-retrieve-crash-data" class="level1">
-<h1>Use Carto SQL and ArcGIS API to retrieve crash data</h1>
+<h1>1. Use Carto SQL and ArcGIS API to retrieve crash data</h1>
 <p>Crash data is extracted for all the available years below and rows are binded together:</p>
 <ul>
 <li><p>2020-2024</p></li>
@@ -255,9 +311,7 @@ cols(
 <span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_drop_geometry</span>() <span class="sc">|&gt;</span>               <span class="co"># lat/long are already kept as columns</span></span>
 <span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">write_csv</span>(<span class="st">"philly_crashes_2007_2024.csv"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-</section>
-<section id="re-open-csv-and-inspect" class="level1">
-<h1>Re-open csv and inspect</h1>
+<p>Re-open csv</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>crashes <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(<span class="st">"philly_crashes_2007_2024.csv"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stderr">
@@ -271,7 +325,6 @@ dbl (21): crn, crash_year, crash_month, day_of_week, dec_lat, dec_long, dist...
 ℹ Specify the column types or set `show_col_types = FALSE` to quiet this message.</code></pre>
 </div>
 </div>
-<p><strong>Crashes have no exact date, so each crash is matched to its year × month × weekday group. <code>eagles_game_day</code> is 1 if every date in that group was an Eagles game, 0 if none was, and NA if it was a mix.</strong></p>
 <p>The collision type can be viewed here: <a href="https://gis.penndot.pa.gov/gishub/crashZip/Crash_Data_Dictionary_2026.pdf" class="uri">https://gis.penndot.pa.gov/gishub/crashZip/Crash_Data_Dictionary_2026.pdf</a></p>
 <ul>
 <li><p>0 – Non-collision</p></li>
@@ -287,11 +340,22 @@ dbl (21): crn, crash_year, crash_month, day_of_week, dec_lat, dec_long, dist...
 <li><p>98 – Other</p></li>
 <li><p>99 - Unknown</p></li>
 </ul>
+</section>
+<section id="extract-eagles-game-days-vs-normal-days" class="level1">
+<h1>2. Extract Eagles game days vs normal days</h1>
 <p>The Eagles schedule was also loaded using the package <code>nflreadr.</code></p>
 <ul>
-<li>and games data with attendance is downloaded from : <a href="https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv" class="uri">https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv</a> and Tiny Tuesday’s NFL attendance data, scraped from Pro Football Reference: <a href="https://raw.githubusercontent.com/rfordatascience/tidytuesday/master/data/2020/2020-02-04/attendance.csv" class="uri">https://raw.githubusercontent.com/rfordatascience/tidytuesday/master/data/2020/2020-02-04/attendance.csv</a></li>
+<li>And games data with attendance is downloaded from : <a href="https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv" class="uri">https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv</a> and Tiny Tuesday’s NFL attendance data, scraped from Pro Football Reference: <a href="https://raw.githubusercontent.com/rfordatascience/tidytuesday/master/data/2020/2020-02-04/attendance.csv" class="uri">https://raw.githubusercontent.com/rfordatascience/tidytuesday/master/data/2020/2020-02-04/attendance.csv</a></li>
 </ul>
-<p><strong>PennDOT hides crash dates, so we estimate the game effect from how many of a month’s Sundays had a game.</strong></p>
+<p><strong>PennDOT hides crash dates (they only provide day of week and month). We estimate whether the crash date was a game day by</strong></p>
+<ol type="1">
+<li>Extracting the calendar to list every date with its year, month and weekday. Game dates are flagged</li>
+<li>From the crash year, month, and weekday, the share of game dates is calculated as <code>date_status</code></li>
+</ol>
+<ul>
+<li><p><code>flag_certain</code> is when the <code>share = 1</code>. This meane every possible date that the crash happened on was a game day.</p></li>
+<li><p><code>flag_ambiguous_mixed_cell</code> is when share is between 0 and 1. We cannot tell whether the crash that month was on a game day.</p></li>
+</ul>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>crashes <span class="ot">&lt;-</span> crashes <span class="sc">|&gt;</span></span>
 <span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>  sf<span class="sc">::</span><span class="fu">st_drop_geometry</span>() <span class="sc">|&gt;</span>          <span class="co"># leave geometry out of the CSV (re-join on crn later)</span></span>
@@ -473,7 +537,8 @@ dbl (21): crn, crash_year, crash_month, day_of_week, dec_lat, dec_long, dist...
 <span id="cb19-86"><a href="#cb19-86" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb19-87"><a href="#cb19-87" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(cell_factors, <span class="st">"eagles_cell_factors_year_month_dow.csv"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<p>Join to every crash</p>
+<section id="join-to-every-crash" class="level2">
+<h2 class="anchored" data-anchor-id="join-to-every-crash">Join to every crash</h2>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">exists</span>(<span class="st">"crashes"</span>))</span>
 <span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>n_before <span class="ot">&lt;-</span> <span class="fu">nrow</span>(crashes)</span>
@@ -499,107 +564,25 @@ dbl (21): crn, crash_year, crash_month, day_of_week, dec_lat, dec_long, dist...
 </div>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(crashes_games, <span class="st">"phl_crashes_2007_2024_eagles_factors.csv"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
+<p>In the above csv, every row is one crash. We will keep only crashes that definitely happened on a game-day (<code>date_status == 'flag_certain'</code>)</p>
 <p>There are a total of 11 dates that are certainly game-days, resulting in 119,593 cells which is enough for analysis.</p>
 </section>
-<section id="comparing-avg-crashes-per-day-for-game-days-vs-non-game-days" class="level1">
-<h1>Comparing avg crashes per day for game days vs non-game days</h1>
-<p>Each row is one crash. We keep only crashes whose game-day flag is certain (<code>date_status == "flag_certain"</code>): either every date in its year-month-weekday group was an Eagles game, or none was:</p>
-<ul>
-<li>the certain game Sundays (about 49) all fall in October to December, and the certain non-game Sundays fall in January to August. The plot therefore also shows seasonal differences.</li>
-</ul>
+</section>
+<section id="compare-avg-crashes-for-eagle-game-days-vs-normal-days" class="level1">
+<h1>3. Compare avg crashes for Eagle game days vs normal days</h1>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="co"># extract date</span></span>
-<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>calendar <span class="ot">&lt;-</span> <span class="fu">tibble</span>(<span class="at">date =</span> <span class="fu">seq</span>(<span class="fu">as.Date</span>(<span class="st">"2007-01-01"</span>), <span class="fu">as.Date</span>(<span class="st">"2024-12-31"</span>), <span class="at">by =</span> <span class="st">"day"</span>)) <span class="sc">|&gt;</span></span>
-<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">crash_year  =</span> <span class="fu">year</span>(date),</span>
-<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>         <span class="at">crash_month =</span> <span class="fu">month</span>(date),</span>
-<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>         <span class="at">day_of_week =</span> <span class="fu">wday</span>(date, <span class="at">week_start =</span> <span class="dv">7</span>)) <span class="sc">|&gt;</span>     <span class="co"># 1 = Sunday</span></span>
-<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(<span class="fu">select</span>(games, <span class="sc">-</span>crash_year, <span class="sc">-</span>crash_month, <span class="sc">-</span>day_of_week),</span>
-<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>            <span class="at">by =</span> <span class="fu">c</span>(<span class="st">"date"</span> <span class="ot">=</span> <span class="st">"game_date"</span>)) <span class="sc">|&gt;</span></span>
-<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">is_game =</span> <span class="sc">!</span><span class="fu">is.na</span>(game_id))</span>
-<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a><span class="co"># summarise game factor per cell</span></span>
-<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a><span class="co"># Counts are "number of dates in the cell with X"; dividing by n_dates gives</span></span>
-<span id="cb23-13"><a href="#cb23-13" aria-hidden="true" tabindex="-1"></a><span class="co"># shares. Means are over the game dates in the cell (NA if no games).</span></span>
-<span id="cb23-14"><a href="#cb23-14" aria-hidden="true" tabindex="-1"></a>cell_factors <span class="ot">&lt;-</span> calendar <span class="sc">|&gt;</span></span>
-<span id="cb23-15"><a href="#cb23-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(crash_year, crash_month, day_of_week) <span class="sc">|&gt;</span></span>
-<span id="cb23-16"><a href="#cb23-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(</span>
-<span id="cb23-17"><a href="#cb23-17" aria-hidden="true" tabindex="-1"></a>    <span class="at">n_dates             =</span> <span class="fu">n</span>(),</span>
-<span id="cb23-18"><a href="#cb23-18" aria-hidden="true" tabindex="-1"></a>    <span class="at">n_game_dates        =</span> <span class="fu">sum</span>(is_game),</span>
-<span id="cb23-19"><a href="#cb23-19" aria-hidden="true" tabindex="-1"></a>    <span class="at">n_home              =</span> <span class="fu">sum</span>(home_away <span class="sc">==</span> <span class="st">"home"</span>,    <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
-<span id="cb23-20"><a href="#cb23-20" aria-hidden="true" tabindex="-1"></a>    <span class="at">n_away              =</span> <span class="fu">sum</span>(home_away <span class="sc">==</span> <span class="st">"away"</span>,    <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
-<span id="cb23-21"><a href="#cb23-21" aria-hidden="true" tabindex="-1"></a>    <span class="at">n_playoff           =</span> <span class="fu">sum</span>(playoff <span class="sc">==</span> <span class="dv">1</span>,           <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
-<span id="cb23-22"><a href="#cb23-22" aria-hidden="true" tabindex="-1"></a>    <span class="at">n_primetime         =</span> <span class="fu">sum</span>(primetime <span class="sc">==</span> <span class="dv">1</span>,         <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
-<span id="cb23-23"><a href="#cb23-23" aria-hidden="true" tabindex="-1"></a>    <span class="at">n_rival_dal         =</span> <span class="fu">sum</span>(rival_dal <span class="sc">==</span> <span class="dv">1</span>,         <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
-<span id="cb23-24"><a href="#cb23-24" aria-hidden="true" tabindex="-1"></a>    <span class="at">n_div_game          =</span> <span class="fu">sum</span>(div_game <span class="sc">==</span> <span class="dv">1</span>,          <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
-<span id="cb23-25"><a href="#cb23-25" aria-hidden="true" tabindex="-1"></a>    <span class="at">n_wins              =</span> <span class="fu">sum</span>(result <span class="sc">==</span> <span class="st">"W"</span>,          <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
-<span id="cb23-26"><a href="#cb23-26" aria-hidden="true" tabindex="-1"></a>    <span class="at">n_losses            =</span> <span class="fu">sum</span>(result <span class="sc">==</span> <span class="st">"L"</span>,          <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
-<span id="cb23-27"><a href="#cb23-27" aria-hidden="true" tabindex="-1"></a>    <span class="at">n_super_bowl        =</span> <span class="fu">sum</span>(super_bowl <span class="sc">==</span> <span class="dv">1</span>,        <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
-<span id="cb23-28"><a href="#cb23-28" aria-hidden="true" tabindex="-1"></a>    <span class="at">mean_attendance     =</span> <span class="cf">if</span> (<span class="fu">any</span>(is_game)) <span class="fu">mean</span>(attendance, <span class="at">na.rm =</span> <span class="cn">TRUE</span>) <span class="cf">else</span> <span class="cn">NA_real_</span>,</span>
-<span id="cb23-29"><a href="#cb23-29" aria-hidden="true" tabindex="-1"></a>    <span class="at">mean_margin         =</span> <span class="cf">if</span> (<span class="fu">any</span>(is_game)) <span class="fu">mean</span>(margin,     <span class="at">na.rm =</span> <span class="cn">TRUE</span>) <span class="cf">else</span> <span class="cn">NA_real_</span>,</span>
-<span id="cb23-30"><a href="#cb23-30" aria-hidden="true" tabindex="-1"></a>    <span class="at">mean_eagles_spread  =</span> <span class="cf">if</span> (<span class="fu">any</span>(is_game)) <span class="fu">mean</span>(eagles_spread, <span class="at">na.rm =</span> <span class="cn">TRUE</span>) <span class="cf">else</span> <span class="cn">NA_real_</span>,</span>
-<span id="cb23-31"><a href="#cb23-31" aria-hidden="true" tabindex="-1"></a>    <span class="at">mean_kickoff_hour   =</span> <span class="cf">if</span> (<span class="fu">any</span>(is_game)) <span class="fu">mean</span>(kickoff_hour,  <span class="at">na.rm =</span> <span class="cn">TRUE</span>) <span class="cf">else</span> <span class="cn">NA_real_</span>,</span>
-<span id="cb23-32"><a href="#cb23-32" aria-hidden="true" tabindex="-1"></a>    <span class="at">game_dates          =</span> <span class="fu">paste</span>(date[is_game], <span class="at">collapse =</span> <span class="st">";"</span>),</span>
-<span id="cb23-33"><a href="#cb23-33" aria-hidden="true" tabindex="-1"></a>    <span class="at">opponents           =</span> <span class="fu">paste</span>(opponent[is_game], <span class="at">collapse =</span> <span class="st">";"</span>),</span>
-<span id="cb23-34"><a href="#cb23-34" aria-hidden="true" tabindex="-1"></a>    <span class="at">.groups =</span> <span class="st">"drop"</span></span>
-<span id="cb23-35"><a href="#cb23-35" aria-hidden="true" tabindex="-1"></a>  ) <span class="sc">|&gt;</span></span>
-<span id="cb23-36"><a href="#cb23-36" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
-<span id="cb23-37"><a href="#cb23-37" aria-hidden="true" tabindex="-1"></a>    <span class="fu">across</span>(<span class="fu">c</span>(mean_attendance, mean_margin, mean_eagles_spread, mean_kickoff_hour),</span>
-<span id="cb23-38"><a href="#cb23-38" aria-hidden="true" tabindex="-1"></a>           <span class="sc">~</span> <span class="fu">if_else</span>(<span class="fu">is.nan</span>(.x), <span class="cn">NA_real_</span>, .x)),</span>
-<span id="cb23-39"><a href="#cb23-39" aria-hidden="true" tabindex="-1"></a>    <span class="at">eagles_game_share        =</span> n_game_dates <span class="sc">/</span> n_dates,</span>
-<span id="cb23-40"><a href="#cb23-40" aria-hidden="true" tabindex="-1"></a>    <span class="at">home_game_share          =</span> n_home <span class="sc">/</span> n_dates,</span>
-<span id="cb23-41"><a href="#cb23-41" aria-hidden="true" tabindex="-1"></a>    <span class="at">eagles_game_day          =</span> <span class="fu">case_when</span>(eagles_game_share <span class="sc">==</span> <span class="dv">1</span> <span class="sc">~</span> <span class="dv">1</span>L,</span>
-<span id="cb23-42"><a href="#cb23-42" aria-hidden="true" tabindex="-1"></a>                                         eagles_game_share <span class="sc">==</span> <span class="dv">0</span> <span class="sc">~</span> <span class="dv">0</span>L,</span>
-<span id="cb23-43"><a href="#cb23-43" aria-hidden="true" tabindex="-1"></a>                                         <span class="cn">TRUE</span> <span class="sc">~</span> <span class="cn">NA_integer_</span>),</span>
-<span id="cb23-44"><a href="#cb23-44" aria-hidden="true" tabindex="-1"></a>    <span class="at">eagles_game_day_majority =</span> <span class="fu">as.integer</span>(eagles_game_share <span class="sc">&gt;=</span> <span class="fl">0.5</span>),</span>
-<span id="cb23-45"><a href="#cb23-45" aria-hidden="true" tabindex="-1"></a>    <span class="at">covid_2020               =</span> <span class="fu">as.integer</span>(crash_year <span class="sc">==</span> <span class="dv">2020</span>)</span>
-<span id="cb23-46"><a href="#cb23-46" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb23-47"><a href="#cb23-47" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb23-48"><a href="#cb23-48" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(cell_factors, <span class="st">"eagles_cell_factors_year_month_dow.csv"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</div>
-<p>Join to every crash</p>
-<div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb24"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">exists</span>(<span class="st">"crashes"</span>))</span>
-<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>n_before <span class="ot">&lt;-</span> <span class="fu">nrow</span>(crashes)</span>
-<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>crashes_games <span class="ot">&lt;-</span> crashes <span class="sc">|&gt;</span></span>
-<span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a>  sf<span class="sc">::</span><span class="fu">st_drop_geometry</span>() <span class="sc">|&gt;</span></span>
-<span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="fu">across</span>(<span class="fu">c</span>(crash_year, crash_month, day_of_week), as.integer)) <span class="sc">|&gt;</span></span>
-<span id="cb24-7"><a href="#cb24-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(cell_factors, <span class="at">by =</span> <span class="fu">c</span>(<span class="st">"crash_year"</span>, <span class="st">"crash_month"</span>, <span class="st">"day_of_week"</span>)) <span class="sc">|&gt;</span></span>
-<span id="cb24-8"><a href="#cb24-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">date_status =</span> <span class="fu">case_when</span>(</span>
-<span id="cb24-9"><a href="#cb24-9" aria-hidden="true" tabindex="-1"></a>    <span class="fu">is.na</span>(crash_year) <span class="sc">|</span> <span class="fu">is.na</span>(crash_month) <span class="sc">|</span> <span class="fu">is.na</span>(day_of_week) <span class="sc">~</span> <span class="st">"missing_month_or_weekday"</span>,</span>
-<span id="cb24-10"><a href="#cb24-10" aria-hidden="true" tabindex="-1"></a>    <span class="fu">is.na</span>(n_dates)                                              <span class="sc">~</span> <span class="st">"unknown_code (e.g. weekday 9)"</span>,</span>
-<span id="cb24-11"><a href="#cb24-11" aria-hidden="true" tabindex="-1"></a>    eagles_game_share <span class="sc">%in%</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>)                              <span class="sc">~</span> <span class="st">"flag_certain"</span>,</span>
-<span id="cb24-12"><a href="#cb24-12" aria-hidden="true" tabindex="-1"></a>    <span class="cn">TRUE</span>                                                        <span class="sc">~</span> <span class="st">"flag_ambiguous_mixed_cell"</span>))</span>
-<span id="cb24-13"><a href="#cb24-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb24-14"><a href="#cb24-14" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">nrow</span>(crashes_games) <span class="sc">==</span> n_before)   <span class="co"># every crash kept</span></span>
-<span id="cb24-15"><a href="#cb24-15" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(<span class="fu">count</span>(crashes_games, date_status))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-stdout">
-<pre><code># A tibble: 2 × 2
-  date_status                    n
-  &lt;chr&gt;                      &lt;int&gt;
-1 flag_ambiguous_mixed_cell  11840
-2 flag_certain              119593</code></pre>
-</div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb26"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="fu">write_csv</span>(crashes_games, <span class="st">"phl_crashes_2007_2024_eagles_factors.csv"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</div>
-<p>Compare gam days vs non-game days</p>
-<ul>
-<li>For certain dates only (11 dates for certain game days)</li>
-</ul>
-<div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>crash_lvl <span class="ot">&lt;-</span> crashes_games <span class="sc">|&gt;</span></span>
-<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(date_status <span class="sc">==</span> <span class="st">"flag_certain"</span>, crash_year <span class="sc">&gt;=</span> <span class="dv">2011</span>) <span class="sc">|&gt;</span>   <span class="co"># study period 2011-2024</span></span>
-<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
-<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">hour_of_day =</span> <span class="fu">suppressWarnings</span>(<span class="fu">as.integer</span>(hour_of_day)),</span>
-<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">hour_of_day =</span> <span class="fu">if_else</span>(hour_of_day <span class="sc">%in%</span> <span class="dv">0</span><span class="sc">:</span><span class="dv">23</span>, hour_of_day, <span class="cn">NA_integer_</span>),</span>
-<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">game_day    =</span> <span class="fu">factor</span>(eagles_game_day, <span class="at">levels =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>),</span>
-<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>                         <span class="at">labels =</span> <span class="fu">c</span>(<span class="st">"Non-game day"</span>, <span class="st">"Game day"</span>)),</span>
-<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a>    <span class="at">severe      =</span> <span class="fu">as.integer</span>(max_severity_level <span class="sc">%in%</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">2</span>)),   <span class="co"># killed or suspected serious injury</span></span>
-<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">any_injury  =</span> <span class="fu">as.integer</span>(tot_inj_count <span class="sc">&gt;</span> <span class="dv">0</span>)</span>
-<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb27-12"><a href="#cb27-12" aria-hidden="true" tabindex="-1"></a><span class="fu">count</span>(crash_lvl, game_day)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>crash_lvl <span class="ot">&lt;-</span> crashes_games <span class="sc">|&gt;</span></span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(date_status <span class="sc">==</span> <span class="st">"flag_certain"</span>, crash_year <span class="sc">&gt;=</span> <span class="dv">2011</span>) <span class="sc">|&gt;</span>   <span class="co"># study period 2011-2024</span></span>
+<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">hour_of_day =</span> <span class="fu">suppressWarnings</span>(<span class="fu">as.integer</span>(hour_of_day)),</span>
+<span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">hour_of_day =</span> <span class="fu">if_else</span>(hour_of_day <span class="sc">%in%</span> <span class="dv">0</span><span class="sc">:</span><span class="dv">23</span>, hour_of_day, <span class="cn">NA_integer_</span>),</span>
+<span id="cb23-6"><a href="#cb23-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">game_day    =</span> <span class="fu">factor</span>(eagles_game_day, <span class="at">levels =</span> <span class="fu">c</span>(<span class="dv">0</span>, <span class="dv">1</span>),</span>
+<span id="cb23-7"><a href="#cb23-7" aria-hidden="true" tabindex="-1"></a>                         <span class="at">labels =</span> <span class="fu">c</span>(<span class="st">"Non-game day"</span>, <span class="st">"Game day"</span>)),</span>
+<span id="cb23-8"><a href="#cb23-8" aria-hidden="true" tabindex="-1"></a>    <span class="at">severe      =</span> <span class="fu">as.integer</span>(max_severity_level <span class="sc">%in%</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">2</span>)),   <span class="co"># killed or suspected serious injury</span></span>
+<span id="cb23-9"><a href="#cb23-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">any_injury  =</span> <span class="fu">as.integer</span>(tot_inj_count <span class="sc">&gt;</span> <span class="dv">0</span>)</span>
+<span id="cb23-10"><a href="#cb23-10" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb23-11"><a href="#cb23-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb23-12"><a href="#cb23-12" aria-hidden="true" tabindex="-1"></a><span class="fu">count</span>(crash_lvl, game_day)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 2 × 2
   game_day          n
@@ -608,25 +591,22 @@ dbl (21): crn, crash_year, crash_month, day_of_week, dec_lat, dec_long, dist...
 2 Game day        687</code></pre>
 </div>
 </div>
-<p>There are a total of 687 crashes that happened during the 11 game days</p>
-</section>
-<section id="compare-game-days-vs-non-game-days" class="level1">
-<h1>Compare game days vs non-game days</h1>
+<p>There are a total of 687 crashes that happened during the 31 certain game days (2011-2024).</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>group_rates <span class="ot">&lt;-</span> crash_lvl <span class="sc">|&gt;</span></span>
-<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">count</span>(crash_year, crash_month, day_of_week, n_dates, game_day, <span class="at">name =</span> <span class="st">"crashes"</span>) <span class="sc">|&gt;</span></span>
-<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">crashes_per_day =</span> crashes <span class="sc">/</span> n_dates)</span>
-<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>sun <span class="ot">&lt;-</span> group_rates <span class="sc">|&gt;</span> <span class="fu">filter</span>(day_of_week <span class="sc">==</span> <span class="dv">1</span>)</span>
-<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>sun_means <span class="ot">&lt;-</span> sun <span class="sc">|&gt;</span></span>
-<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(game_day) <span class="sc">|&gt;</span></span>
-<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">groups          =</span> <span class="fu">n</span>(),</span>
-<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>            <span class="at">days            =</span> <span class="fu">sum</span>(n_dates),</span>
-<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>            <span class="at">avg_per_day     =</span> <span class="fu">sum</span>(crashes) <span class="sc">/</span> <span class="fu">sum</span>(n_dates),</span>
-<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>            <span class="at">sd_per_day      =</span> <span class="fu">sd</span>(crashes_per_day),</span>
-<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a>            <span class="at">.groups =</span> <span class="st">"drop"</span>)</span>
-<span id="cb29-14"><a href="#cb29-14" aria-hidden="true" tabindex="-1"></a>sun_means</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>group_rates <span class="ot">&lt;-</span> crash_lvl <span class="sc">|&gt;</span></span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">count</span>(crash_year, crash_month, day_of_week, n_dates, game_day, <span class="at">name =</span> <span class="st">"crashes"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">crashes_per_day =</span> crashes <span class="sc">/</span> n_dates)</span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>sun <span class="ot">&lt;-</span> group_rates <span class="sc">|&gt;</span> <span class="fu">filter</span>(day_of_week <span class="sc">==</span> <span class="dv">1</span>)</span>
+<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>sun_means <span class="ot">&lt;-</span> sun <span class="sc">|&gt;</span></span>
+<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(game_day) <span class="sc">|&gt;</span></span>
+<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">groups          =</span> <span class="fu">n</span>(),</span>
+<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>            <span class="at">days            =</span> <span class="fu">sum</span>(n_dates),</span>
+<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>            <span class="at">avg_per_day     =</span> <span class="fu">sum</span>(crashes) <span class="sc">/</span> <span class="fu">sum</span>(n_dates),</span>
+<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a>            <span class="at">sd_per_day      =</span> <span class="fu">sd</span>(crashes_per_day),</span>
+<span id="cb25-13"><a href="#cb25-13" aria-hidden="true" tabindex="-1"></a>            <span class="at">.groups =</span> <span class="st">"drop"</span>)</span>
+<span id="cb25-14"><a href="#cb25-14" aria-hidden="true" tabindex="-1"></a>sun_means</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 2 × 5
   game_day     groups  days avg_per_day sd_per_day
@@ -634,109 +614,60 @@ dbl (21): crn, crash_year, crash_month, day_of_week, dec_lat, dec_long, dist...
 1 Non-game day     99   427        25.4       6.00
 2 Game day          7    31        22.2       3.97</code></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb31"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(sun, <span class="fu">aes</span>(crashes_per_day, <span class="at">fill =</span> game_day)) <span class="sc">+</span></span>
-<span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_histogram</span>(<span class="at">position =</span> <span class="st">"identity"</span>, <span class="at">alpha =</span> <span class="fl">0.55</span>, <span class="at">bins =</span> <span class="dv">30</span>, <span class="at">colour =</span> <span class="st">"white"</span>) <span class="sc">+</span></span>
-<span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_vline</span>(<span class="at">data =</span> sun_means, <span class="fu">aes</span>(<span class="at">xintercept =</span> avg_per_day, <span class="at">colour =</span> game_day),</span>
-<span id="cb31-4"><a href="#cb31-4" aria-hidden="true" tabindex="-1"></a>             <span class="at">linetype =</span> <span class="st">"dashed"</span>, <span class="at">linewidth =</span> <span class="dv">1</span>, <span class="at">show.legend =</span> <span class="cn">FALSE</span>) <span class="sc">+</span></span>
-<span id="cb31-5"><a href="#cb31-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_text</span>(<span class="at">data =</span> sun_means,</span>
-<span id="cb31-6"><a href="#cb31-6" aria-hidden="true" tabindex="-1"></a>            <span class="fu">aes</span>(<span class="at">x =</span> avg_per_day, <span class="at">y =</span> <span class="cn">Inf</span>, <span class="at">colour =</span> game_day,</span>
-<span id="cb31-7"><a href="#cb31-7" aria-hidden="true" tabindex="-1"></a>                <span class="at">label =</span> <span class="fu">paste0</span>(game_day, <span class="st">"</span><span class="sc">\n</span><span class="st">avg "</span>, <span class="fu">round</span>(avg_per_day, <span class="dv">1</span>), <span class="st">"/day"</span>)),</span>
-<span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a>            <span class="at">vjust =</span> <span class="fl">1.3</span>, <span class="at">hjust =</span> <span class="sc">-</span><span class="fl">0.05</span>, <span class="at">size =</span> <span class="fl">3.5</span>, <span class="at">show.legend =</span> <span class="cn">FALSE</span>) <span class="sc">+</span></span>
-<span id="cb31-9"><a href="#cb31-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_fill_manual</span>(<span class="at">values  =</span> <span class="fu">c</span>(<span class="st">"Game day"</span> <span class="ot">=</span> <span class="st">"#004C54"</span>, <span class="st">"Non-game day"</span> <span class="ot">=</span> <span class="st">"#A5ACAF"</span>)) <span class="sc">+</span></span>
-<span id="cb31-10"><a href="#cb31-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_colour_manual</span>(<span class="at">values =</span> <span class="fu">c</span>(<span class="st">"Game day"</span> <span class="ot">=</span> <span class="st">"#004C54"</span>, <span class="st">"Non-game day"</span> <span class="ot">=</span> <span class="st">"#6E7378"</span>)) <span class="sc">+</span></span>
-<span id="cb31-11"><a href="#cb31-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">title =</span> <span class="st">"Crashes per Sunday: Eagles game days vs non-game days"</span>,</span>
-<span id="cb31-12"><a href="#cb31-12" aria-hidden="true" tabindex="-1"></a>       <span class="at">subtitle =</span> <span class="st">"Each bar counts year-month groups of Sundays, Philadelphia 2011-2024"</span>,</span>
-<span id="cb31-13"><a href="#cb31-13" aria-hidden="true" tabindex="-1"></a>       <span class="at">x =</span> <span class="st">"Average crashes per Sunday in the group"</span>, <span class="at">y =</span> <span class="st">"Number of groups"</span>, <span class="at">fill =</span> <span class="cn">NULL</span>) <span class="sc">+</span></span>
-<span id="cb31-14"><a href="#cb31-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>() <span class="sc">+</span> <span class="fu">theme</span>(<span class="at">legend.position =</span> <span class="st">"top"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(sun, <span class="fu">aes</span>(crashes_per_day, <span class="at">fill =</span> game_day)) <span class="sc">+</span></span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_histogram</span>(<span class="at">position =</span> <span class="st">"identity"</span>, <span class="at">alpha =</span> <span class="fl">0.55</span>, <span class="at">bins =</span> <span class="dv">30</span>, <span class="at">colour =</span> <span class="st">"white"</span>) <span class="sc">+</span></span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_vline</span>(<span class="at">data =</span> sun_means, <span class="fu">aes</span>(<span class="at">xintercept =</span> avg_per_day, <span class="at">colour =</span> game_day),</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>             <span class="at">linetype =</span> <span class="st">"dashed"</span>, <span class="at">linewidth =</span> <span class="dv">1</span>, <span class="at">show.legend =</span> <span class="cn">FALSE</span>) <span class="sc">+</span></span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_text</span>(<span class="at">data =</span> sun_means,</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>            <span class="fu">aes</span>(<span class="at">x =</span> avg_per_day, <span class="at">y =</span> <span class="cn">Inf</span>, <span class="at">colour =</span> game_day,</span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>                <span class="at">label =</span> <span class="fu">paste0</span>(game_day, <span class="st">"</span><span class="sc">\n</span><span class="st">avg "</span>, <span class="fu">round</span>(avg_per_day, <span class="dv">1</span>), <span class="st">"/day"</span>)),</span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a>            <span class="at">vjust =</span> <span class="fl">1.3</span>, <span class="at">hjust =</span> <span class="sc">-</span><span class="fl">0.05</span>, <span class="at">size =</span> <span class="fl">3.5</span>, <span class="at">show.legend =</span> <span class="cn">FALSE</span>) <span class="sc">+</span></span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_fill_manual</span>(<span class="at">values  =</span> <span class="fu">c</span>(<span class="st">"Game day"</span> <span class="ot">=</span> <span class="st">"#004C54"</span>, <span class="st">"Non-game day"</span> <span class="ot">=</span> <span class="st">"#A5ACAF"</span>)) <span class="sc">+</span></span>
+<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_colour_manual</span>(<span class="at">values =</span> <span class="fu">c</span>(<span class="st">"Game day"</span> <span class="ot">=</span> <span class="st">"#004C54"</span>, <span class="st">"Non-game day"</span> <span class="ot">=</span> <span class="st">"#6E7378"</span>)) <span class="sc">+</span></span>
+<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">title =</span> <span class="st">"Crashes per Sunday: Eagles game days vs non-game days"</span>,</span>
+<span id="cb27-12"><a href="#cb27-12" aria-hidden="true" tabindex="-1"></a>       <span class="at">subtitle =</span> <span class="st">"Each bar counts year-month groups of Sundays, Philadelphia 2011-2024"</span>,</span>
+<span id="cb27-13"><a href="#cb27-13" aria-hidden="true" tabindex="-1"></a>       <span class="at">x =</span> <span class="st">"Average crashes per Sunday in the group"</span>, <span class="at">y =</span> <span class="st">"Number of groups"</span>, <span class="at">fill =</span> <span class="cn">NULL</span>) <span class="sc">+</span></span>
+<span id="cb27-14"><a href="#cb27-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>() <span class="sc">+</span> <span class="fu">theme</span>(<span class="at">legend.position =</span> <span class="st">"top"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output-display">
 <div>
 <figure class="figure">
-<p><img src="download_crashes_files/figure-html/unnamed-chunk-10-1.png" class="img-fluid figure-img" width="672"></p>
+<p><img src="download_crashes_files/figure-html/unnamed-chunk-8-1.png" class="img-fluid figure-img" width="672"></p>
 </figure>
 </div>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb32"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ggsave</span>(<span class="st">"eagles_crashes_per_sunday_hist.png"</span>, <span class="at">width =</span> <span class="dv">8</span>, <span class="at">height =</span> <span class="dv">5</span>, <span class="at">dpi =</span> <span class="dv">300</span>)</span>
-<span id="cb32-2"><a href="#cb32-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb32-3"><a href="#cb32-3" aria-hidden="true" tabindex="-1"></a><span class="fu">t.test</span>(crashes_per_day <span class="sc">~</span> game_day, <span class="at">data =</span> sun)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-stdout">
-<pre><code>
-    Welch Two Sample t-test
-
-data:  crashes_per_day by game_day
-t = 1.9087, df = 8.0813, p-value = 0.09235
-alternative hypothesis: true difference in means between group Non-game day and group Game day is not equal to 0
-95 percent confidence interval:
- -0.6358208  6.8079709
-sample estimates:
-mean in group Non-game day     mean in group Game day 
-                  25.41465                   22.32857 </code></pre>
 </div>
-</div>
-<p>Paired t-test</p>
-<p>Sundays usually have fewer crashes than Saturdays anyway, so the paired test needs a benchmark: the same Sunday-minus-Saturday gap in months with <strong>no</strong> Eagles games. If game months have a smaller gap (Sundays catch up with Saturdays), that points to a game-day effect.</p>
+<p>There are actually less crashes on game days, but the difference is not statistically significant so we can’t say game days change the citywide total in either direction.</p>
+<p>It would be more important to look where the crashes take place and if there is a difference between game days:</p>
+<section id="a.-where-and-when-do-game-days-differ" class="level2">
+<h2 class="anchored" data-anchor-id="a.-where-and-when-do-game-days-differ">3a. Where and when do game days differ?</h2>
+<p>Citywide, game Sundays have fewer crashes, because people are home watching. The “mayhem” story is local and timed: around the stadium, and after the final whistle. The table splits crashes per Sunday by <strong>time window</strong> and by <strong>distance to Lincoln Financial Field</strong>. The map then asks a fairer question than a city-wide comparison: not “are there more crashes?” but “do crashes move on game days?”</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb34"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a>sun_minus_sat <span class="ot">&lt;-</span> group_rates <span class="sc">|&gt;</span></span>
-<span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(day_of_week <span class="sc">%in%</span> <span class="fu">c</span>(<span class="dv">1</span>, <span class="dv">7</span>)) <span class="sc">|&gt;</span></span>
-<span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(crash_year, crash_month, day_of_week, game_day, crashes_per_day) <span class="sc">|&gt;</span></span>
-<span id="cb34-4"><a href="#cb34-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_wider</span>(<span class="at">names_from =</span> day_of_week, <span class="at">values_from =</span> <span class="fu">c</span>(crashes_per_day, game_day)) <span class="sc">|&gt;</span></span>
-<span id="cb34-5"><a href="#cb34-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(game_day_7 <span class="sc">==</span> <span class="st">"Non-game day"</span>) <span class="sc">|&gt;</span></span>
-<span id="cb34-6"><a href="#cb34-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">gap =</span> crashes_per_day_1 <span class="sc">-</span> crashes_per_day_7) <span class="sc">|&gt;</span></span>
-<span id="cb34-7"><a href="#cb34-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(gap))</span>
-<span id="cb34-8"><a href="#cb34-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb34-9"><a href="#cb34-9" aria-hidden="true" tabindex="-1"></a>sun_minus_sat <span class="sc">|&gt;</span> <span class="fu">group_by</span>(game_day_1) <span class="sc">|&gt;</span> <span class="fu">summarise</span>(<span class="at">months =</span> <span class="fu">n</span>(), <span class="at">mean_gap =</span> <span class="fu">mean</span>(gap))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-stdout">
-<pre><code># A tibble: 2 × 3
-  game_day_1   months mean_gap
-  &lt;fct&gt;         &lt;int&gt;    &lt;dbl&gt;
-1 Non-game day     98    -2.39
-2 Game day          7    -1.28</code></pre>
-</div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb36"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="fu">t.test</span>(gap <span class="sc">~</span> game_day_1, <span class="at">data =</span> sun_minus_sat)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-stdout">
-<pre><code>
-    Welch Two Sample t-test
-
-data:  gap by game_day_1
-t = -1.1984, df = 10.172, p-value = 0.2579
-alternative hypothesis: true difference in means between group Non-game day and group Game day is not equal to 0
-95 percent confidence interval:
- -3.1667747  0.9484074
-sample estimates:
-mean in group Non-game day     mean in group Game day 
-                 -2.387755                  -1.278571 </code></pre>
-</div>
-</div>
-</section>
-<section id="where-and-when-do-game-days-differ" class="level1">
-<h1>Where and when do game days differ?</h1>
-<p>Citywide, game Sundays have fewer crashes, because people are home watching. The “mayhem” story is local and timed: around the stadium, and after the final whistle. The table splits crashes per Sunday by <strong>time window</strong> and by <strong>distance to Lincoln Financial Field</strong>. The map then asks a fairer question than the t-test: not “are there more crashes?” but “do crashes <strong>move</strong> on game days?”</p>
-<div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb38"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a>linc <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="at">lon =</span> <span class="sc">-</span><span class="fl">75.1675</span>, <span class="at">lat =</span> <span class="fl">39.9008</span>)</span>
-<span id="cb38-2"><a href="#cb38-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb38-3"><a href="#cb38-3" aria-hidden="true" tabindex="-1"></a>crash_win <span class="ot">&lt;-</span> crash_lvl <span class="sc">|&gt;</span></span>
-<span id="cb38-4"><a href="#cb38-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(day_of_week <span class="sc">==</span> <span class="dv">1</span>, <span class="sc">!</span><span class="fu">is.na</span>(hour_of_day)) <span class="sc">|&gt;</span></span>
-<span id="cb38-5"><a href="#cb38-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
-<span id="cb38-6"><a href="#cb38-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">window =</span> <span class="fu">case_when</span>(hour_of_day <span class="sc">%in%</span> <span class="dv">9</span><span class="sc">:</span><span class="dv">12</span>  <span class="sc">~</span> <span class="st">"1 Pre-game (9am-1pm)"</span>,</span>
-<span id="cb38-7"><a href="#cb38-7" aria-hidden="true" tabindex="-1"></a>                       hour_of_day <span class="sc">%in%</span> <span class="dv">13</span><span class="sc">:</span><span class="dv">15</span> <span class="sc">~</span> <span class="st">"2 During game (1-4pm)"</span>,</span>
-<span id="cb38-8"><a href="#cb38-8" aria-hidden="true" tabindex="-1"></a>                       hour_of_day <span class="sc">%in%</span> <span class="dv">16</span><span class="sc">:</span><span class="dv">19</span> <span class="sc">~</span> <span class="st">"3 Post-game (4-8pm)"</span>,</span>
-<span id="cb38-9"><a href="#cb38-9" aria-hidden="true" tabindex="-1"></a>                       hour_of_day <span class="sc">%in%</span> <span class="dv">20</span><span class="sc">:</span><span class="dv">23</span> <span class="sc">~</span> <span class="st">"4 Night (8pm-12am)"</span>,</span>
-<span id="cb38-10"><a href="#cb38-10" aria-hidden="true" tabindex="-1"></a>                       <span class="cn">TRUE</span>                   <span class="sc">~</span> <span class="st">"5 Early morning (12-9am)"</span>),</span>
-<span id="cb38-11"><a href="#cb38-11" aria-hidden="true" tabindex="-1"></a>    <span class="at">km_to_linc =</span> <span class="dv">6371</span> <span class="sc">*</span> <span class="dv">2</span> <span class="sc">*</span> <span class="fu">asin</span>(<span class="fu">sqrt</span>(<span class="fu">sin</span>((dec_lat <span class="sc">-</span> linc[<span class="st">"lat"</span>]) <span class="sc">*</span> pi <span class="sc">/</span> <span class="dv">360</span>)<span class="sc">^</span><span class="dv">2</span> <span class="sc">+</span></span>
-<span id="cb38-12"><a href="#cb38-12" aria-hidden="true" tabindex="-1"></a>                                        <span class="fu">cos</span>(dec_lat <span class="sc">*</span> pi <span class="sc">/</span> <span class="dv">180</span>) <span class="sc">*</span> <span class="fu">cos</span>(linc[<span class="st">"lat"</span>] <span class="sc">*</span> pi <span class="sc">/</span> <span class="dv">180</span>) <span class="sc">*</span></span>
-<span id="cb38-13"><a href="#cb38-13" aria-hidden="true" tabindex="-1"></a>                                        <span class="fu">sin</span>((dec_long <span class="sc">-</span> linc[<span class="st">"lon"</span>]) <span class="sc">*</span> pi <span class="sc">/</span> <span class="dv">360</span>)<span class="sc">^</span><span class="dv">2</span>)),</span>
-<span id="cb38-14"><a href="#cb38-14" aria-hidden="true" tabindex="-1"></a>    <span class="at">area =</span> <span class="fu">if_else</span>(km_to_linc <span class="sc">&lt;=</span> <span class="dv">3</span>, <span class="st">"Within 3 km of the Linc"</span>, <span class="st">"Rest of city"</span>))</span>
-<span id="cb38-15"><a href="#cb38-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb38-16"><a href="#cb38-16" aria-hidden="true" tabindex="-1"></a>days_by_group <span class="ot">&lt;-</span> sun <span class="sc">|&gt;</span> <span class="fu">group_by</span>(game_day) <span class="sc">|&gt;</span> <span class="fu">summarise</span>(<span class="at">days =</span> <span class="fu">sum</span>(n_dates))</span>
-<span id="cb38-17"><a href="#cb38-17" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb38-18"><a href="#cb38-18" aria-hidden="true" tabindex="-1"></a>win_rates <span class="ot">&lt;-</span> crash_win <span class="sc">|&gt;</span></span>
-<span id="cb38-19"><a href="#cb38-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">count</span>(game_day, area, window, <span class="at">name =</span> <span class="st">"crashes"</span>) <span class="sc">|&gt;</span></span>
-<span id="cb38-20"><a href="#cb38-20" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(days_by_group, <span class="at">by =</span> <span class="st">"game_day"</span>) <span class="sc">|&gt;</span></span>
-<span id="cb38-21"><a href="#cb38-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">per_day =</span> crashes <span class="sc">/</span> days)</span>
-<span id="cb38-22"><a href="#cb38-22" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb38-23"><a href="#cb38-23" aria-hidden="true" tabindex="-1"></a>win_rates <span class="sc">|&gt;</span></span>
-<span id="cb38-24"><a href="#cb38-24" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(area, window, game_day, per_day) <span class="sc">|&gt;</span></span>
-<span id="cb38-25"><a href="#cb38-25" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_wider</span>(<span class="at">names_from =</span> game_day, <span class="at">values_from =</span> per_day) <span class="sc">|&gt;</span></span>
-<span id="cb38-26"><a href="#cb38-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">pct_change =</span> <span class="fu">round</span>(<span class="dv">100</span> <span class="sc">*</span> (<span class="st">`</span><span class="at">Game day</span><span class="st">`</span> <span class="sc">/</span> <span class="st">`</span><span class="at">Non-game day</span><span class="st">`</span> <span class="sc">-</span> <span class="dv">1</span>), <span class="dv">1</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb28"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>linc <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="at">lon =</span> <span class="sc">-</span><span class="fl">75.1675</span>, <span class="at">lat =</span> <span class="fl">39.9008</span>)</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>crash_win <span class="ot">&lt;-</span> crash_lvl <span class="sc">|&gt;</span></span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(day_of_week <span class="sc">==</span> <span class="dv">1</span>, <span class="sc">!</span><span class="fu">is.na</span>(hour_of_day)) <span class="sc">|&gt;</span></span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">window =</span> <span class="fu">case_when</span>(hour_of_day <span class="sc">%in%</span> <span class="dv">9</span><span class="sc">:</span><span class="dv">12</span>  <span class="sc">~</span> <span class="st">"1 Pre-game (9am-1pm)"</span>,</span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>                       hour_of_day <span class="sc">%in%</span> <span class="dv">13</span><span class="sc">:</span><span class="dv">15</span> <span class="sc">~</span> <span class="st">"2 During game (1-4pm)"</span>,</span>
+<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a>                       hour_of_day <span class="sc">%in%</span> <span class="dv">16</span><span class="sc">:</span><span class="dv">19</span> <span class="sc">~</span> <span class="st">"3 Post-game (4-8pm)"</span>,</span>
+<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a>                       hour_of_day <span class="sc">%in%</span> <span class="dv">20</span><span class="sc">:</span><span class="dv">23</span> <span class="sc">~</span> <span class="st">"4 Night (8pm-12am)"</span>,</span>
+<span id="cb28-10"><a href="#cb28-10" aria-hidden="true" tabindex="-1"></a>                       <span class="cn">TRUE</span>                   <span class="sc">~</span> <span class="st">"5 Early morning (12-9am)"</span>),</span>
+<span id="cb28-11"><a href="#cb28-11" aria-hidden="true" tabindex="-1"></a>    <span class="at">km_to_linc =</span> <span class="dv">6371</span> <span class="sc">*</span> <span class="dv">2</span> <span class="sc">*</span> <span class="fu">asin</span>(<span class="fu">sqrt</span>(<span class="fu">sin</span>((dec_lat <span class="sc">-</span> linc[<span class="st">"lat"</span>]) <span class="sc">*</span> pi <span class="sc">/</span> <span class="dv">360</span>)<span class="sc">^</span><span class="dv">2</span> <span class="sc">+</span></span>
+<span id="cb28-12"><a href="#cb28-12" aria-hidden="true" tabindex="-1"></a>                                        <span class="fu">cos</span>(dec_lat <span class="sc">*</span> pi <span class="sc">/</span> <span class="dv">180</span>) <span class="sc">*</span> <span class="fu">cos</span>(linc[<span class="st">"lat"</span>] <span class="sc">*</span> pi <span class="sc">/</span> <span class="dv">180</span>) <span class="sc">*</span></span>
+<span id="cb28-13"><a href="#cb28-13" aria-hidden="true" tabindex="-1"></a>                                        <span class="fu">sin</span>((dec_long <span class="sc">-</span> linc[<span class="st">"lon"</span>]) <span class="sc">*</span> pi <span class="sc">/</span> <span class="dv">360</span>)<span class="sc">^</span><span class="dv">2</span>)),</span>
+<span id="cb28-14"><a href="#cb28-14" aria-hidden="true" tabindex="-1"></a>    <span class="at">area =</span> <span class="fu">if_else</span>(km_to_linc <span class="sc">&lt;=</span> <span class="dv">3</span>, <span class="st">"Within 3 km of the Linc"</span>, <span class="st">"Rest of city"</span>))</span>
+<span id="cb28-15"><a href="#cb28-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-16"><a href="#cb28-16" aria-hidden="true" tabindex="-1"></a>days_by_group <span class="ot">&lt;-</span> sun <span class="sc">|&gt;</span> <span class="fu">group_by</span>(game_day) <span class="sc">|&gt;</span> <span class="fu">summarise</span>(<span class="at">days =</span> <span class="fu">sum</span>(n_dates))</span>
+<span id="cb28-17"><a href="#cb28-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-18"><a href="#cb28-18" aria-hidden="true" tabindex="-1"></a>win_rates <span class="ot">&lt;-</span> crash_win <span class="sc">|&gt;</span></span>
+<span id="cb28-19"><a href="#cb28-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">count</span>(game_day, area, window, <span class="at">name =</span> <span class="st">"crashes"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb28-20"><a href="#cb28-20" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(days_by_group, <span class="at">by =</span> <span class="st">"game_day"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb28-21"><a href="#cb28-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">per_day =</span> crashes <span class="sc">/</span> days)</span>
+<span id="cb28-22"><a href="#cb28-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-23"><a href="#cb28-23" aria-hidden="true" tabindex="-1"></a>win_rates <span class="sc">|&gt;</span></span>
+<span id="cb28-24"><a href="#cb28-24" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(area, window, game_day, per_day) <span class="sc">|&gt;</span></span>
+<span id="cb28-25"><a href="#cb28-25" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_wider</span>(<span class="at">names_from =</span> game_day, <span class="at">values_from =</span> per_day) <span class="sc">|&gt;</span></span>
+<span id="cb28-26"><a href="#cb28-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">pct_change =</span> <span class="fu">round</span>(<span class="dv">100</span> <span class="sc">*</span> (<span class="st">`</span><span class="at">Game day</span><span class="st">`</span> <span class="sc">/</span> <span class="st">`</span><span class="at">Non-game day</span><span class="st">`</span> <span class="sc">-</span> <span class="dv">1</span>), <span class="dv">1</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 10 × 5
    area                    window           `Non-game day` `Game day` pct_change
@@ -754,55 +685,193 @@ mean in group Non-game day     mean in group Game day
 </div>
 </div>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb40"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Where do game-day crashes concentrate? Location quotient per ~2 km hexagon:</span></span>
-<span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a><span class="co">#   LQ = (hex share of game-day crashes) / (hex share of non-game crashes)</span></span>
-<span id="cb40-3"><a href="#cb40-3" aria-hidden="true" tabindex="-1"></a><span class="co"># LQ &gt; 1 = that area gets a bigger slice of crashes on game days.</span></span>
-<span id="cb40-4"><a href="#cb40-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Because it compares SHARES, the citywide drop on game days cancels out.</span></span>
-<span id="cb40-5"><a href="#cb40-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-6"><a href="#cb40-6" aria-hidden="true" tabindex="-1"></a>sun_sf <span class="ot">&lt;-</span> crash_lvl <span class="sc">|&gt;</span></span>
-<span id="cb40-7"><a href="#cb40-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(day_of_week <span class="sc">==</span> <span class="dv">1</span>, <span class="sc">!</span><span class="fu">is.na</span>(dec_lat), <span class="sc">!</span><span class="fu">is.na</span>(dec_long),</span>
-<span id="cb40-8"><a href="#cb40-8" aria-hidden="true" tabindex="-1"></a>         <span class="fu">between</span>(dec_lat, <span class="fl">39.86</span>, <span class="fl">40.14</span>), <span class="fu">between</span>(dec_long, <span class="sc">-</span><span class="fl">75.29</span>, <span class="sc">-</span><span class="fl">74.95</span>)) <span class="sc">|&gt;</span></span>
-<span id="cb40-9"><a href="#cb40-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_as_sf</span>(<span class="at">coords =</span> <span class="fu">c</span>(<span class="st">"dec_long"</span>, <span class="st">"dec_lat"</span>), <span class="at">crs =</span> <span class="dv">4326</span>, <span class="at">remove =</span> <span class="cn">FALSE</span>) <span class="sc">|&gt;</span></span>
-<span id="cb40-10"><a href="#cb40-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_transform</span>(<span class="dv">2272</span>)                                  <span class="co"># PA South, feet</span></span>
-<span id="cb40-11"><a href="#cb40-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-12"><a href="#cb40-12" aria-hidden="true" tabindex="-1"></a>hex <span class="ot">&lt;-</span> <span class="fu">st_make_grid</span>(sun_sf, <span class="at">cellsize =</span> <span class="dv">6560</span>, <span class="at">square =</span> <span class="cn">FALSE</span>) <span class="sc">|&gt;</span>   <span class="co"># ~2 km hexagons (game-day crashes are few)</span></span>
-<span id="cb40-13"><a href="#cb40-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_sf</span>() <span class="sc">|&gt;</span></span>
-<span id="cb40-14"><a href="#cb40-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">hex_id =</span> <span class="fu">row_number</span>())</span>
-<span id="cb40-15"><a href="#cb40-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-16"><a href="#cb40-16" aria-hidden="true" tabindex="-1"></a>hex_counts <span class="ot">&lt;-</span> <span class="fu">st_join</span>(sun_sf, hex) <span class="sc">|&gt;</span></span>
-<span id="cb40-17"><a href="#cb40-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_drop_geometry</span>() <span class="sc">|&gt;</span></span>
-<span id="cb40-18"><a href="#cb40-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">count</span>(hex_id, game_day) <span class="sc">|&gt;</span></span>
-<span id="cb40-19"><a href="#cb40-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_wider</span>(<span class="at">names_from =</span> game_day, <span class="at">values_from =</span> n, <span class="at">values_fill =</span> <span class="dv">0</span>)</span>
-<span id="cb40-20"><a href="#cb40-20" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-21"><a href="#cb40-21" aria-hidden="true" tabindex="-1"></a>tot_game <span class="ot">&lt;-</span> <span class="fu">sum</span>(hex_counts<span class="sc">$</span><span class="st">`</span><span class="at">Game day</span><span class="st">`</span>)</span>
-<span id="cb40-22"><a href="#cb40-22" aria-hidden="true" tabindex="-1"></a>tot_non  <span class="ot">&lt;-</span> <span class="fu">sum</span>(hex_counts<span class="sc">$</span><span class="st">`</span><span class="at">Non-game day</span><span class="st">`</span>)</span>
-<span id="cb40-23"><a href="#cb40-23" aria-hidden="true" tabindex="-1"></a>p0       <span class="ot">&lt;-</span> tot_game <span class="sc">/</span> (tot_game <span class="sc">+</span> tot_non)               <span class="co"># citywide game-day share</span></span>
-<span id="cb40-24"><a href="#cb40-24" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-25"><a href="#cb40-25" aria-hidden="true" tabindex="-1"></a>hex_lq <span class="ot">&lt;-</span> hex <span class="sc">|&gt;</span></span>
-<span id="cb40-26"><a href="#cb40-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">inner_join</span>(hex_counts, <span class="at">by =</span> <span class="st">"hex_id"</span>) <span class="sc">|&gt;</span></span>
-<span id="cb40-27"><a href="#cb40-27" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">total   =</span> <span class="st">`</span><span class="at">Game day</span><span class="st">`</span> <span class="sc">+</span> <span class="st">`</span><span class="at">Non-game day</span><span class="st">`</span>,</span>
-<span id="cb40-28"><a href="#cb40-28" aria-hidden="true" tabindex="-1"></a>         <span class="at">lq      =</span> ((<span class="st">`</span><span class="at">Game day</span><span class="st">`</span> <span class="sc">+</span> <span class="fl">0.5</span>) <span class="sc">/</span> tot_game) <span class="sc">/</span> ((<span class="st">`</span><span class="at">Non-game day</span><span class="st">`</span> <span class="sc">+</span> <span class="fl">0.5</span>) <span class="sc">/</span> tot_non),</span>
-<span id="cb40-29"><a href="#cb40-29" aria-hidden="true" tabindex="-1"></a>         <span class="at">log2_lq =</span> <span class="fu">pmax</span>(<span class="fu">pmin</span>(<span class="fu">log2</span>(lq), <span class="dv">2</span>), <span class="sc">-</span><span class="dv">2</span>),</span>
-<span id="cb40-30"><a href="#cb40-30" aria-hidden="true" tabindex="-1"></a>         <span class="at">p_value =</span> <span class="fu">map2_dbl</span>(<span class="st">`</span><span class="at">Game day</span><span class="st">`</span>, total, <span class="sc">~</span> <span class="fu">binom.test</span>(.x, .y, p0)<span class="sc">$</span>p.value))</span>
-<span id="cb40-31"><a href="#cb40-31" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-32"><a href="#cb40-32" aria-hidden="true" tabindex="-1"></a>hex_map <span class="ot">&lt;-</span> <span class="fu">filter</span>(hex_lq, total <span class="sc">&gt;=</span> <span class="dv">40</span>)                    <span class="co"># hide hexes with too few crashes</span></span>
-<span id="cb40-33"><a href="#cb40-33" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-34"><a href="#cb40-34" aria-hidden="true" tabindex="-1"></a>linc_pt <span class="ot">&lt;-</span> <span class="fu">st_sfc</span>(<span class="fu">st_point</span>(<span class="fu">c</span>(<span class="sc">-</span><span class="fl">75.1675</span>, <span class="fl">39.9008</span>)), <span class="at">crs =</span> <span class="dv">4326</span>) <span class="sc">|&gt;</span> <span class="fu">st_transform</span>(<span class="dv">2272</span>)</span>
-<span id="cb40-35"><a href="#cb40-35" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb40-36"><a href="#cb40-36" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>() <span class="sc">+</span></span>
-<span id="cb40-37"><a href="#cb40-37" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_sf</span>(<span class="at">data =</span> hex_lq, <span class="at">fill =</span> <span class="st">"grey92"</span>, <span class="at">colour =</span> <span class="cn">NA</span>) <span class="sc">+</span></span>
-<span id="cb40-38"><a href="#cb40-38" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_sf</span>(<span class="at">data =</span> hex_map, <span class="fu">aes</span>(<span class="at">fill =</span> log2_lq), <span class="at">colour =</span> <span class="st">"white"</span>, <span class="at">linewidth =</span> <span class="fl">0.1</span>) <span class="sc">+</span></span>
-<span id="cb40-39"><a href="#cb40-39" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_sf</span>(<span class="at">data =</span> <span class="fu">filter</span>(hex_map, p_value <span class="sc">&lt;</span> <span class="fl">0.05</span>), <span class="at">fill =</span> <span class="cn">NA</span>, <span class="at">colour =</span> <span class="st">"black"</span>, <span class="at">linewidth =</span> <span class="fl">0.5</span>) <span class="sc">+</span></span>
-<span id="cb40-40"><a href="#cb40-40" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_sf</span>(<span class="at">data =</span> linc_pt, <span class="at">shape =</span> <span class="dv">8</span>, <span class="at">size =</span> <span class="dv">4</span>, <span class="at">stroke =</span> <span class="fl">1.2</span>) <span class="sc">+</span></span>
-<span id="cb40-41"><a href="#cb40-41" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_fill_gradient2</span>(<span class="at">low =</span> <span class="st">"#3B6FB6"</span>, <span class="at">mid =</span> <span class="st">"grey97"</span>, <span class="at">high =</span> <span class="st">"#C8102E"</span>, <span class="at">midpoint =</span> <span class="dv">0</span>,</span>
-<span id="cb40-42"><a href="#cb40-42" aria-hidden="true" tabindex="-1"></a>                       <span class="at">limits =</span> <span class="fu">c</span>(<span class="sc">-</span><span class="dv">2</span>, <span class="dv">2</span>), <span class="at">breaks =</span> <span class="sc">-</span><span class="dv">2</span><span class="sc">:</span><span class="dv">2</span>,</span>
-<span id="cb40-43"><a href="#cb40-43" aria-hidden="true" tabindex="-1"></a>                       <span class="at">labels =</span> <span class="fu">c</span>(<span class="st">"0.25x"</span>, <span class="st">"0.5x"</span>, <span class="st">"same"</span>, <span class="st">"2x"</span>, <span class="st">"4x"</span>),</span>
-<span id="cb40-44"><a href="#cb40-44" aria-hidden="true" tabindex="-1"></a>                       <span class="at">name =</span> <span class="st">"Share of crashes</span><span class="sc">\n</span><span class="st">on game days</span><span class="sc">\n</span><span class="st">vs normal Sundays"</span>) <span class="sc">+</span></span>
-<span id="cb40-45"><a href="#cb40-45" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">title =</span> <span class="st">"Where Eagles game Sundays shift crashes"</span>,</span>
-<span id="cb40-46"><a href="#cb40-46" aria-hidden="true" tabindex="-1"></a>       <span class="at">subtitle =</span> <span class="st">"Red = area takes a bigger slice of crashes on game days. Black outline = p &lt; 0.05. * = the Linc"</span>,</span>
-<span id="cb40-47"><a href="#cb40-47" aria-hidden="true" tabindex="-1"></a>       <span class="at">caption =</span> <span class="st">"Sundays only, 2011-2024. ~2 km hexagons with 40+ crashes. Grey = too few crashes."</span>) <span class="sc">+</span></span>
-<span id="cb40-48"><a href="#cb40-48" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_void</span>() <span class="sc">+</span></span>
-<span id="cb40-49"><a href="#cb40-49" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme</span>(<span class="at">legend.position =</span> <span class="st">"right"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb30"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a>sun_sf <span class="ot">&lt;-</span> crash_lvl <span class="sc">|&gt;</span></span>
+<span id="cb30-2"><a href="#cb30-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(day_of_week <span class="sc">==</span> <span class="dv">1</span>, <span class="sc">!</span><span class="fu">is.na</span>(dec_lat), <span class="sc">!</span><span class="fu">is.na</span>(dec_long),</span>
+<span id="cb30-3"><a href="#cb30-3" aria-hidden="true" tabindex="-1"></a>         <span class="fu">between</span>(dec_lat, <span class="fl">39.86</span>, <span class="fl">40.14</span>), <span class="fu">between</span>(dec_long, <span class="sc">-</span><span class="fl">75.29</span>, <span class="sc">-</span><span class="fl">74.95</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb30-4"><a href="#cb30-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_as_sf</span>(<span class="at">coords =</span> <span class="fu">c</span>(<span class="st">"dec_long"</span>, <span class="st">"dec_lat"</span>), <span class="at">crs =</span> <span class="dv">4326</span>, <span class="at">remove =</span> <span class="cn">FALSE</span>) <span class="sc">|&gt;</span></span>
+<span id="cb30-5"><a href="#cb30-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_transform</span>(<span class="dv">2272</span>)                                  <span class="co"># PA South, feet</span></span>
+<span id="cb30-6"><a href="#cb30-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-7"><a href="#cb30-7" aria-hidden="true" tabindex="-1"></a>hex <span class="ot">&lt;-</span> <span class="fu">st_make_grid</span>(sun_sf, <span class="at">cellsize =</span> <span class="dv">6560</span>, <span class="at">square =</span> <span class="cn">FALSE</span>) <span class="sc">|&gt;</span>   <span class="co"># ~2 km hexagons (game-day crashes are few)</span></span>
+<span id="cb30-8"><a href="#cb30-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_sf</span>() <span class="sc">|&gt;</span></span>
+<span id="cb30-9"><a href="#cb30-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">hex_id =</span> <span class="fu">row_number</span>())</span>
+<span id="cb30-10"><a href="#cb30-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-11"><a href="#cb30-11" aria-hidden="true" tabindex="-1"></a>hex_counts <span class="ot">&lt;-</span> <span class="fu">st_join</span>(sun_sf, hex) <span class="sc">|&gt;</span></span>
+<span id="cb30-12"><a href="#cb30-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_drop_geometry</span>() <span class="sc">|&gt;</span></span>
+<span id="cb30-13"><a href="#cb30-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">count</span>(hex_id, game_day) <span class="sc">|&gt;</span></span>
+<span id="cb30-14"><a href="#cb30-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_wider</span>(<span class="at">names_from =</span> game_day, <span class="at">values_from =</span> n, <span class="at">values_fill =</span> <span class="dv">0</span>)</span>
+<span id="cb30-15"><a href="#cb30-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-16"><a href="#cb30-16" aria-hidden="true" tabindex="-1"></a>tot_game <span class="ot">&lt;-</span> <span class="fu">sum</span>(hex_counts<span class="sc">$</span><span class="st">`</span><span class="at">Game day</span><span class="st">`</span>)</span>
+<span id="cb30-17"><a href="#cb30-17" aria-hidden="true" tabindex="-1"></a>tot_non  <span class="ot">&lt;-</span> <span class="fu">sum</span>(hex_counts<span class="sc">$</span><span class="st">`</span><span class="at">Non-game day</span><span class="st">`</span>)</span>
+<span id="cb30-18"><a href="#cb30-18" aria-hidden="true" tabindex="-1"></a>p0       <span class="ot">&lt;-</span> tot_game <span class="sc">/</span> (tot_game <span class="sc">+</span> tot_non)               <span class="co"># citywide game-day share</span></span>
+<span id="cb30-19"><a href="#cb30-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-20"><a href="#cb30-20" aria-hidden="true" tabindex="-1"></a>hex_lq <span class="ot">&lt;-</span> hex <span class="sc">|&gt;</span></span>
+<span id="cb30-21"><a href="#cb30-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">inner_join</span>(hex_counts, <span class="at">by =</span> <span class="st">"hex_id"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb30-22"><a href="#cb30-22" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">total   =</span> <span class="st">`</span><span class="at">Game day</span><span class="st">`</span> <span class="sc">+</span> <span class="st">`</span><span class="at">Non-game day</span><span class="st">`</span>,</span>
+<span id="cb30-23"><a href="#cb30-23" aria-hidden="true" tabindex="-1"></a>         <span class="at">lq      =</span> ((<span class="st">`</span><span class="at">Game day</span><span class="st">`</span> <span class="sc">+</span> <span class="fl">0.5</span>) <span class="sc">/</span> tot_game) <span class="sc">/</span> ((<span class="st">`</span><span class="at">Non-game day</span><span class="st">`</span> <span class="sc">+</span> <span class="fl">0.5</span>) <span class="sc">/</span> tot_non),</span>
+<span id="cb30-24"><a href="#cb30-24" aria-hidden="true" tabindex="-1"></a>         <span class="at">log2_lq =</span> <span class="fu">pmax</span>(<span class="fu">pmin</span>(<span class="fu">log2</span>(lq), <span class="dv">2</span>), <span class="sc">-</span><span class="dv">2</span>),</span>
+<span id="cb30-25"><a href="#cb30-25" aria-hidden="true" tabindex="-1"></a>         <span class="at">p_value =</span> <span class="fu">map2_dbl</span>(<span class="st">`</span><span class="at">Game day</span><span class="st">`</span>, total, <span class="sc">~</span> <span class="fu">binom.test</span>(.x, .y, p0)<span class="sc">$</span>p.value))</span>
+<span id="cb30-26"><a href="#cb30-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-27"><a href="#cb30-27" aria-hidden="true" tabindex="-1"></a>hex_map <span class="ot">&lt;-</span> <span class="fu">filter</span>(hex_lq, total <span class="sc">&gt;=</span> <span class="dv">40</span>)                    <span class="co"># hide hexes with too few crashes</span></span>
+<span id="cb30-28"><a href="#cb30-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-29"><a href="#cb30-29" aria-hidden="true" tabindex="-1"></a>linc_pt <span class="ot">&lt;-</span> <span class="fu">st_sfc</span>(<span class="fu">st_point</span>(<span class="fu">c</span>(<span class="sc">-</span><span class="fl">75.1675</span>, <span class="fl">39.9008</span>)), <span class="at">crs =</span> <span class="dv">4326</span>) <span class="sc">|&gt;</span> <span class="fu">st_transform</span>(<span class="dv">2272</span>)</span>
+<span id="cb30-30"><a href="#cb30-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-31"><a href="#cb30-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb30-32"><a href="#cb30-32" aria-hidden="true" tabindex="-1"></a><span class="do">### add base routes</span></span>
+<span id="cb30-33"><a href="#cb30-33" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tigris)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: package 'tigris' was built under R version 4.6.2</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>To enable caching of data, set `options(tigris_use_cache = TRUE)`
+in your R script or .Rprofile.</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb33"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a><span class="fu">options</span>(<span class="at">tigris_use_cache =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>roads <span class="ot">&lt;-</span> tigris<span class="sc">::</span><span class="fu">roads</span>(<span class="st">"PA"</span>, <span class="st">"Philadelphia"</span>, <span class="at">year =</span> <span class="dv">2023</span>, <span class="at">progress_bar =</span> <span class="cn">FALSE</span>) <span class="sc">|&gt;</span></span>
+<span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_transform</span>(<span class="dv">2272</span>)</span>
+<span id="cb33-4"><a href="#cb33-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-5"><a href="#cb33-5" aria-hidden="true" tabindex="-1"></a>base_roads <span class="ot">&lt;-</span> <span class="fu">filter</span>(roads, MTFCC <span class="sc">%in%</span> <span class="fu">c</span>(<span class="st">"S1100"</span>, <span class="st">"S1200"</span>))   <span class="co"># highways + main arterials</span></span>
+<span id="cb33-6"><a href="#cb33-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-7"><a href="#cb33-7" aria-hidden="true" tabindex="-1"></a>game_routes <span class="ot">&lt;-</span> roads <span class="sc">|&gt;</span></span>
+<span id="cb33-8"><a href="#cb33-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">route =</span> <span class="fu">case_when</span>(</span>
+<span id="cb33-9"><a href="#cb33-9" aria-hidden="true" tabindex="-1"></a>    <span class="fu">str_detect</span>(FULLNAME, <span class="st">"^I- ?95"</span>)        <span class="sc">~</span> <span class="st">"I-95"</span>,</span>
+<span id="cb33-10"><a href="#cb33-10" aria-hidden="true" tabindex="-1"></a>    <span class="fu">str_detect</span>(FULLNAME, <span class="st">"^I- ?76"</span>)        <span class="sc">~</span> <span class="st">"I-76"</span>,</span>
+<span id="cb33-11"><a href="#cb33-11" aria-hidden="true" tabindex="-1"></a>    <span class="fu">str_detect</span>(FULLNAME, <span class="st">"^[NS] Broad St"</span>) <span class="sc">~</span> <span class="st">"Broad Street"</span>,</span>
+<span id="cb33-12"><a href="#cb33-12" aria-hidden="true" tabindex="-1"></a>    <span class="fu">str_detect</span>(FULLNAME, <span class="st">"Pattison Ave"</span>)   <span class="sc">~</span> <span class="st">"Pattison Avenue"</span>,</span>
+<span id="cb33-13"><a href="#cb33-13" aria-hidden="true" tabindex="-1"></a>    <span class="fu">str_detect</span>(FULLNAME, <span class="st">"Packer Ave"</span>)     <span class="sc">~</span> <span class="st">"Packer Avenue"</span>,</span>
+<span id="cb33-14"><a href="#cb33-14" aria-hidden="true" tabindex="-1"></a>    <span class="fu">str_detect</span>(FULLNAME, <span class="st">"Roosevelt Blvd"</span>) <span class="sc">~</span> <span class="st">"Roosevelt Blvd"</span>,</span>
+<span id="cb33-15"><a href="#cb33-15" aria-hidden="true" tabindex="-1"></a>    <span class="cn">TRUE</span> <span class="sc">~</span> <span class="cn">NA_character_</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb33-16"><a href="#cb33-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(route)) <span class="sc">|&gt;</span></span>
+<span id="cb33-17"><a href="#cb33-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(route) <span class="sc">|&gt;</span></span>
+<span id="cb33-18"><a href="#cb33-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">geometry =</span> <span class="fu">st_union</span>(geometry), <span class="at">.groups =</span> <span class="st">"drop"</span>)</span>
+<span id="cb33-19"><a href="#cb33-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-20"><a href="#cb33-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-21"><a href="#cb33-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-22"><a href="#cb33-22" aria-hidden="true" tabindex="-1"></a><span class="co"># PLOT</span></span>
+<span id="cb33-23"><a href="#cb33-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb33-24"><a href="#cb33-24" aria-hidden="true" tabindex="-1"></a>city_box <span class="ot">&lt;-</span> <span class="fu">st_as_sfc</span>(<span class="fu">st_bbox</span>(hex_map))</span>
+<span id="cb33-25"><a href="#cb33-25" aria-hidden="true" tabindex="-1"></a>game_routes <span class="ot">&lt;-</span> <span class="fu">st_intersection</span>(game_routes, city_box)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: attribute variables are assumed to be spatially constant throughout
+all geometries</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb35"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a>base_roads  <span class="ot">&lt;-</span> <span class="fu">st_intersection</span>(base_roads, city_box)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: attribute variables are assumed to be spatially constant throughout
+all geometries</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb37"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a>route_labels <span class="ot">&lt;-</span> game_routes <span class="sc">|&gt;</span></span>
+<span id="cb37-2"><a href="#cb37-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">geometry =</span> <span class="fu">st_point_on_surface</span>(geometry))</span>
+<span id="cb37-3"><a href="#cb37-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb37-4"><a href="#cb37-4" aria-hidden="true" tabindex="-1"></a>route_cols <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"I-95"</span> <span class="ot">=</span> <span class="st">"#1B1B1B"</span>, <span class="st">"I-76"</span> <span class="ot">=</span> <span class="st">"#5A5A5A"</span>, <span class="st">"Broad Street"</span> <span class="ot">=</span> <span class="st">"#E69F00"</span>,</span>
+<span id="cb37-5"><a href="#cb37-5" aria-hidden="true" tabindex="-1"></a>                <span class="st">"Pattison Avenue"</span> <span class="ot">=</span> <span class="st">"#009E73"</span>, <span class="st">"Packer Avenue"</span> <span class="ot">=</span> <span class="st">"#7B3294"</span>,</span>
+<span id="cb37-6"><a href="#cb37-6" aria-hidden="true" tabindex="-1"></a>                <span class="st">"Roosevelt Blvd"</span> <span class="ot">=</span> <span class="st">"#0072B2"</span>)</span>
+<span id="cb37-7"><a href="#cb37-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb37-8"><a href="#cb37-8" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>() <span class="sc">+</span></span>
+<span id="cb37-9"><a href="#cb37-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_sf</span>(<span class="at">data =</span> hex_lq, <span class="at">fill =</span> <span class="st">"grey93"</span>, <span class="at">colour =</span> <span class="cn">NA</span>) <span class="sc">+</span></span>
+<span id="cb37-10"><a href="#cb37-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_sf</span>(<span class="at">data =</span> hex_map, <span class="fu">aes</span>(<span class="at">fill =</span> log2_lq), <span class="at">colour =</span> <span class="st">"white"</span>, <span class="at">linewidth =</span> <span class="fl">0.1</span>, <span class="at">alpha =</span> <span class="fl">0.85</span>) <span class="sc">+</span></span>
+<span id="cb37-11"><a href="#cb37-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_sf</span>(<span class="at">data =</span> <span class="fu">filter</span>(hex_map, p_value <span class="sc">&lt;</span> <span class="fl">0.05</span>), <span class="at">fill =</span> <span class="cn">NA</span>, <span class="at">colour =</span> <span class="st">"black"</span>, <span class="at">linewidth =</span> <span class="fl">0.6</span>) <span class="sc">+</span></span>
+<span id="cb37-12"><a href="#cb37-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_sf</span>(<span class="at">data =</span> base_roads, <span class="at">colour =</span> <span class="st">"grey55"</span>, <span class="at">linewidth =</span> <span class="fl">0.2</span>) <span class="sc">+</span></span>
+<span id="cb37-13"><a href="#cb37-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_sf</span>(<span class="at">data =</span> game_routes, <span class="fu">aes</span>(<span class="at">colour =</span> route), <span class="at">linewidth =</span> <span class="fl">1.1</span>) <span class="sc">+</span></span>
+<span id="cb37-14"><a href="#cb37-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_sf</span>(<span class="at">data =</span> linc_pt, <span class="at">shape =</span> <span class="dv">8</span>, <span class="at">size =</span> <span class="dv">5</span>, <span class="at">stroke =</span> <span class="fl">1.4</span>) <span class="sc">+</span></span>
+<span id="cb37-15"><a href="#cb37-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_sf_label</span>(<span class="at">data =</span> route_labels, <span class="fu">aes</span>(<span class="at">label =</span> route, <span class="at">colour =</span> route),</span>
+<span id="cb37-16"><a href="#cb37-16" aria-hidden="true" tabindex="-1"></a>                <span class="at">size =</span> <span class="dv">3</span>, <span class="at">label.size =</span> <span class="dv">0</span>, <span class="at">fill =</span> <span class="fu">alpha</span>(<span class="st">"white"</span>, <span class="fl">0.8</span>), <span class="at">show.legend =</span> <span class="cn">FALSE</span>) <span class="sc">+</span></span>
+<span id="cb37-17"><a href="#cb37-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_fill_gradient2</span>(<span class="at">low =</span> <span class="st">"#3B6FB6"</span>, <span class="at">mid =</span> <span class="st">"grey97"</span>, <span class="at">high =</span> <span class="st">"#C8102E"</span>, <span class="at">midpoint =</span> <span class="dv">0</span>,</span>
+<span id="cb37-18"><a href="#cb37-18" aria-hidden="true" tabindex="-1"></a>                       <span class="at">limits =</span> <span class="fu">c</span>(<span class="sc">-</span><span class="dv">2</span>, <span class="dv">2</span>), <span class="at">breaks =</span> <span class="sc">-</span><span class="dv">2</span><span class="sc">:</span><span class="dv">2</span>,</span>
+<span id="cb37-19"><a href="#cb37-19" aria-hidden="true" tabindex="-1"></a>                       <span class="at">labels =</span> <span class="fu">c</span>(<span class="st">"0.25x"</span>, <span class="st">"0.5x"</span>, <span class="st">"same"</span>, <span class="st">"2x"</span>, <span class="st">"4x"</span>),</span>
+<span id="cb37-20"><a href="#cb37-20" aria-hidden="true" tabindex="-1"></a>                       <span class="at">name =</span> <span class="st">"Share of crashes</span><span class="sc">\n</span><span class="st">on game days</span><span class="sc">\n</span><span class="st">vs normal Sundays"</span>) <span class="sc">+</span></span>
+<span id="cb37-21"><a href="#cb37-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_colour_manual</span>(<span class="at">values =</span> route_cols, <span class="at">name =</span> <span class="st">"Game-day routes"</span>) <span class="sc">+</span></span>
+<span id="cb37-22"><a href="#cb37-22" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">title =</span> <span class="st">"Where is game-day crash risk concentrated?"</span>,</span>
+<span id="cb37-23"><a href="#cb37-23" aria-hidden="true" tabindex="-1"></a>       <span class="at">subtitle =</span> <span class="st">"Crash share on Eagles game Sundays vs normal Sundays, with routes to Lincoln Financial Field</span><span class="sc">\n</span><span class="st">Black outline = p &lt; 0.05   * = Lincoln Financial Field"</span>,</span>
+<span id="cb37-24"><a href="#cb37-24" aria-hidden="true" tabindex="-1"></a>       <span class="at">caption =</span> <span class="st">"Sundays only, 2011-2024. ~2 km hexagons with 40+ crashes. Roads: US Census TIGER."</span>) <span class="sc">+</span></span>
+<span id="cb37-25"><a href="#cb37-25" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_void</span>() <span class="sc">+</span></span>
+<span id="cb37-26"><a href="#cb37-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme</span>(<span class="at">legend.position =</span> <span class="st">"right"</span>, <span class="at">plot.title =</span> <span class="fu">element_text</span>(<span class="at">face =</span> <span class="st">"bold"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: The `label.size` argument of `geom_label()` is deprecated as of ggplot2 3.5.0.
+ℹ Please use the `linewidth` argument instead.</code></pre>
+</div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="download_crashes_files/figure-html/unnamed-chunk-10-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb39"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ggsave</span>(<span class="st">"eagles_gameday_routes_map.png"</span>, <span class="at">width =</span> <span class="dv">9</span>, <span class="at">height =</span> <span class="dv">9</span>, <span class="at">dpi =</span> <span class="dv">300</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>The stadium itself is not the hotspot. The red outlined hexagons are mostly in the Northeast, plus one in Southwest Philly a couple of km west of the Linc. That points to people driving to watch parties, bars and homes, not to the game.</p>
+<p><strong>Adding the game-day routes:</strong></p>
+<p>Broad Street, Pattison Avenue, Packer Avenue, I-95 and I-76 are the main routes into the stadium complex. Roosevelt Boulevard is added because it’s the main corridor in the Northeast. Road lines come from the US Census TIGER files through the `tigris` package.</p>
+</section>
+</section>
+<section id="lisa-hotspots" class="level1">
+<h1>4. LISA hotspots</h1>
+<p>Wwe will just use a fishnet (hexagonal) size as 0.5miles which results in 756 cells.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb40"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a>philly <span class="ot">&lt;-</span> tigris<span class="sc">::</span><span class="fu">places</span>(<span class="st">"PA"</span>, <span class="at">year =</span> <span class="dv">2023</span>, <span class="at">progress_bar =</span> <span class="cn">FALSE</span>) <span class="sc">|&gt;</span></span>
+<span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(NAME <span class="sc">==</span> <span class="st">"Philadelphia"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb40-3"><a href="#cb40-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_transform</span>(<span class="dv">2272</span>)</span>
+<span id="cb40-4"><a href="#cb40-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-5"><a href="#cb40-5" aria-hidden="true" tabindex="-1"></a>n_days <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">as.Date</span>(<span class="st">"2024-12-31"</span>) <span class="sc">-</span> <span class="fu">as.Date</span>(<span class="st">"2011-01-01"</span>)) <span class="sc">+</span> <span class="dv">1</span></span>
+<span id="cb40-6"><a href="#cb40-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-7"><a href="#cb40-7" aria-hidden="true" tabindex="-1"></a>crash_pts <span class="ot">&lt;-</span> crashes <span class="sc">|&gt;</span></span>
+<span id="cb40-8"><a href="#cb40-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(dec_lat), <span class="sc">!</span><span class="fu">is.na</span>(dec_long),</span>
+<span id="cb40-9"><a href="#cb40-9" aria-hidden="true" tabindex="-1"></a>         <span class="fu">between</span>(dec_lat, <span class="fl">39.86</span>, <span class="fl">40.14</span>), <span class="fu">between</span>(dec_long, <span class="sc">-</span><span class="fl">75.29</span>, <span class="sc">-</span><span class="fl">74.95</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb40-10"><a href="#cb40-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_as_sf</span>(<span class="at">coords =</span> <span class="fu">c</span>(<span class="st">"dec_long"</span>, <span class="st">"dec_lat"</span>), <span class="at">crs =</span> <span class="dv">4326</span>) <span class="sc">|&gt;</span></span>
+<span id="cb40-11"><a href="#cb40-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_transform</span>(<span class="dv">2272</span>)</span>
+<span id="cb40-12"><a href="#cb40-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb40-13"><a href="#cb40-13" aria-hidden="true" tabindex="-1"></a>hex_half <span class="ot">&lt;-</span> <span class="fu">st_make_grid</span>(philly, <span class="at">cellsize =</span> <span class="fl">0.5</span> <span class="sc">*</span> <span class="dv">5280</span>, <span class="at">square =</span> <span class="cn">FALSE</span>) <span class="sc">|&gt;</span></span>
+<span id="cb40-14"><a href="#cb40-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_as_sf</span>() <span class="sc">|&gt;</span> <span class="fu">st_filter</span>(philly) <span class="sc">|&gt;</span></span>
+<span id="cb40-15"><a href="#cb40-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">hex_id =</span> <span class="fu">row_number</span>())</span>
+<span id="cb40-16"><a href="#cb40-16" aria-hidden="true" tabindex="-1"></a>hex_half<span class="sc">$</span>n_crashes     <span class="ot">&lt;-</span> <span class="fu">lengths</span>(<span class="fu">st_intersects</span>(hex_half, crash_pts))</span>
+<span id="cb40-17"><a href="#cb40-17" aria-hidden="true" tabindex="-1"></a>hex_half<span class="sc">$</span>crash_per_day <span class="ot">&lt;-</span> hex_half<span class="sc">$</span>n_crashes <span class="sc">/</span> n_days</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb41"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a><span class="co"># extract Certain Sundays only for comparative purposes</span></span>
+<span id="cb41-2"><a href="#cb41-2" aria-hidden="true" tabindex="-1"></a>sun <span class="ot">&lt;-</span> crashes_games <span class="sc">|&gt;</span></span>
+<span id="cb41-3"><a href="#cb41-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(day_of_week <span class="sc">==</span> <span class="dv">1</span>, <span class="sc">!</span><span class="fu">is.na</span>(eagles_game_day)) <span class="sc">|&gt;</span></span>
+<span id="cb41-4"><a href="#cb41-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">group =</span> <span class="fu">if_else</span>(eagles_game_day <span class="sc">==</span> <span class="dv">1</span>, <span class="st">"Eagles game Sundays"</span>, <span class="st">"Non-game Sundays"</span>))</span>
+<span id="cb41-5"><a href="#cb41-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb41-6"><a href="#cb41-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Number of Sundays in each group (used to get a per-day rate)</span></span>
+<span id="cb41-7"><a href="#cb41-7" aria-hidden="true" tabindex="-1"></a>days <span class="ot">&lt;-</span> sun <span class="sc">|&gt;</span></span>
+<span id="cb41-8"><a href="#cb41-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">distinct</span>(crash_year, crash_month, group, n_dates) <span class="sc">|&gt;</span></span>
+<span id="cb41-9"><a href="#cb41-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(group) <span class="sc">|&gt;</span> <span class="fu">summarise</span>(<span class="at">n_days =</span> <span class="fu">sum</span>(n_dates))</span>
+<span id="cb41-10"><a href="#cb41-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb41-11"><a href="#cb41-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Crash points</span></span>
+<span id="cb41-12"><a href="#cb41-12" aria-hidden="true" tabindex="-1"></a>sun_pts <span class="ot">&lt;-</span> sun <span class="sc">|&gt;</span></span>
+<span id="cb41-13"><a href="#cb41-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(<span class="fu">between</span>(dec_lat, <span class="fl">39.86</span>, <span class="fl">40.14</span>), <span class="fu">between</span>(dec_long, <span class="sc">-</span><span class="fl">75.29</span>, <span class="sc">-</span><span class="fl">74.95</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb41-14"><a href="#cb41-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_as_sf</span>(<span class="at">coords =</span> <span class="fu">c</span>(<span class="st">"dec_long"</span>, <span class="st">"dec_lat"</span>), <span class="at">crs =</span> <span class="dv">4326</span>) <span class="sc">|&gt;</span></span>
+<span id="cb41-15"><a href="#cb41-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_transform</span>(<span class="dv">2272</span>)</span>
+<span id="cb41-16"><a href="#cb41-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb41-17"><a href="#cb41-17" aria-hidden="true" tabindex="-1"></a><span class="co"># 0.5-mile hexes</span></span>
+<span id="cb41-18"><a href="#cb41-18" aria-hidden="true" tabindex="-1"></a>hex_half <span class="ot">&lt;-</span> <span class="fu">st_make_grid</span>(philly, <span class="at">cellsize =</span> <span class="fl">0.5</span> <span class="sc">*</span> <span class="dv">5280</span>, <span class="at">square =</span> <span class="cn">FALSE</span>) <span class="sc">|&gt;</span></span>
+<span id="cb41-19"><a href="#cb41-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_as_sf</span>() <span class="sc">|&gt;</span> <span class="fu">st_filter</span>(philly) <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">hex_id =</span> <span class="fu">row_number</span>())</span>
+<span id="cb41-20"><a href="#cb41-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb41-21"><a href="#cb41-21" aria-hidden="true" tabindex="-1"></a><span class="co"># Count per hex x group, then per Sunday</span></span>
+<span id="cb41-22"><a href="#cb41-22" aria-hidden="true" tabindex="-1"></a>hex_counts <span class="ot">&lt;-</span> <span class="fu">st_join</span>(sun_pts, hex_half) <span class="sc">|&gt;</span></span>
+<span id="cb41-23"><a href="#cb41-23" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_drop_geometry</span>() <span class="sc">|&gt;</span></span>
+<span id="cb41-24"><a href="#cb41-24" aria-hidden="true" tabindex="-1"></a>  <span class="fu">count</span>(hex_id, group, <span class="at">name =</span> <span class="st">"n"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb41-25"><a href="#cb41-25" aria-hidden="true" tabindex="-1"></a>  <span class="fu">complete</span>(<span class="at">hex_id =</span> hex_half<span class="sc">$</span>hex_id, group, <span class="at">fill =</span> <span class="fu">list</span>(<span class="at">n =</span> <span class="dv">0</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb41-26"><a href="#cb41-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(days, <span class="at">by =</span> <span class="st">"group"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb41-27"><a href="#cb41-27" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">per_sunday =</span> n <span class="sc">/</span> n_days)</span>
+<span id="cb41-28"><a href="#cb41-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb41-29"><a href="#cb41-29" aria-hidden="true" tabindex="-1"></a>hex_map2 <span class="ot">&lt;-</span> <span class="fu">left_join</span>(hex_half, hex_counts, <span class="at">by =</span> <span class="st">"hex_id"</span>)</span>
+<span id="cb41-30"><a href="#cb41-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb41-31"><a href="#cb41-31" aria-hidden="true" tabindex="-1"></a><span class="co"># Linc location</span></span>
+<span id="cb41-32"><a href="#cb41-32" aria-hidden="true" tabindex="-1"></a>linc <span class="ot">&lt;-</span> <span class="fu">st_sfc</span>(<span class="fu">st_point</span>(<span class="fu">c</span>(<span class="sc">-</span><span class="fl">75.1675</span>, <span class="fl">39.9008</span>)), <span class="at">crs =</span> <span class="dv">4326</span>) <span class="sc">|&gt;</span> <span class="fu">st_transform</span>(<span class="dv">2272</span>)</span>
+<span id="cb41-33"><a href="#cb41-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb41-34"><a href="#cb41-34" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>() <span class="sc">+</span></span>
+<span id="cb41-35"><a href="#cb41-35" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_sf</span>(<span class="at">data =</span> hex_map2, <span class="fu">aes</span>(<span class="at">fill =</span> per_sunday), <span class="at">colour =</span> <span class="cn">NA</span>) <span class="sc">+</span></span>
+<span id="cb41-36"><a href="#cb41-36" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_sf</span>(<span class="at">data =</span> game_routes, <span class="at">colour =</span> <span class="st">"black"</span>, <span class="at">linewidth =</span> <span class="fl">0.5</span>) <span class="sc">+</span></span>
+<span id="cb41-37"><a href="#cb41-37" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_sf</span>(<span class="at">data =</span> philly, <span class="at">fill =</span> <span class="cn">NA</span>, <span class="at">colour =</span> <span class="st">"grey30"</span>, <span class="at">linewidth =</span> <span class="fl">0.3</span>) <span class="sc">+</span></span>
+<span id="cb41-38"><a href="#cb41-38" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_sf</span>(<span class="at">data =</span> linc, <span class="at">shape =</span> <span class="dv">8</span>, <span class="at">size =</span> <span class="dv">3</span>, <span class="at">colour =</span> <span class="st">"#004C54"</span>, <span class="at">stroke =</span> <span class="fl">1.2</span>) <span class="sc">+</span></span>
+<span id="cb41-39"><a href="#cb41-39" aria-hidden="true" tabindex="-1"></a>  <span class="fu">facet_wrap</span>(<span class="sc">~</span> group) <span class="sc">+</span></span>
+<span id="cb41-40"><a href="#cb41-40" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_fill_viridis_c</span>(<span class="at">option =</span> <span class="st">"inferno"</span>, <span class="at">direction =</span> <span class="sc">-</span><span class="dv">1</span>, <span class="at">trans =</span> <span class="st">"sqrt"</span>,</span>
+<span id="cb41-41"><a href="#cb41-41" aria-hidden="true" tabindex="-1"></a>                       <span class="at">name =</span> <span class="st">"Crashes</span><span class="sc">\n</span><span class="st">per Sunday"</span>) <span class="sc">+</span></span>
+<span id="cb41-42"><a href="#cb41-42" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">title =</span> <span class="st">"Sunday crashes: Eagles game days vs. non-game days"</span>,</span>
+<span id="cb41-43"><a href="#cb41-43" aria-hidden="true" tabindex="-1"></a>       <span class="at">subtitle =</span> <span class="st">"0.5-mile hexagons, certain days only, 2011–2024. Black lines = game-day routes, star = the Linc"</span>) <span class="sc">+</span></span>
+<span id="cb41-44"><a href="#cb41-44" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_void</span>() <span class="sc">+</span> <span class="fu">theme</span>(<span class="at">strip.text =</span> <span class="fu">element_text</span>(<span class="at">face =</span> <span class="st">"bold"</span>, <span class="at">size =</span> <span class="dv">12</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output-display">
 <div>
 <figure class="figure">
@@ -811,151 +880,107 @@ mean in group Non-game day     mean in group Game day
 </div>
 </div>
 </div>
-<p>The stadium itself is not the hotspot. The red outlined hexagons are mostly <strong>in the Northeast</strong>, plus one in Southwest Philly a couple of km west of the Linc. That points to people driving to watch parties, bars and homes, not to the game.</p>
-<p><strong>Adding the game-day routes.</strong> Broad Street, Pattison Avenue, Packer Avenue, I-95 and I-76 are the main routes into the stadium complex. Roosevelt Boulevard is added because it’s the main corridor in the Northeast. Road lines come from OpenStreetMap through the <code>osmdata</code> package</p>
+<p>Local Moran’s I on total Sunday crashes per cell. “High-High” cells are significant hotspots: high-crash cells surrounded by high-crash cells.</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb41"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(tigris)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb42"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb42-1"><a href="#cb42-1" aria-hidden="true" tabindex="-1"></a><span class="co"># lay fishnet first</span></span>
+<span id="cb42-2"><a href="#cb42-2" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(spdep)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stderr">
-<pre><code>Warning: package 'tigris' was built under R version 4.6.2</code></pre>
+<pre><code>Loading required package: spData</code></pre>
 </div>
 <div class="cell-output cell-output-stderr">
-<pre><code>To enable caching of data, set `options(tigris_use_cache = TRUE)`
-in your R script or .Rprofile.</code></pre>
+<pre><code>To access larger datasets in this package, install the spDataLarge
+package with: `install.packages('spDataLarge',
+repos='https://nowosad.github.io/drat/', type='source')`</code></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb44"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a><span class="fu">options</span>(<span class="at">tigris_use_cache =</span> <span class="cn">TRUE</span>)</span>
-<span id="cb44-2"><a href="#cb44-2" aria-hidden="true" tabindex="-1"></a>roads <span class="ot">&lt;-</span> tigris<span class="sc">::</span><span class="fu">roads</span>(<span class="st">"PA"</span>, <span class="st">"Philadelphia"</span>, <span class="at">year =</span> <span class="dv">2023</span>, <span class="at">progress_bar =</span> <span class="cn">FALSE</span>) <span class="sc">|&gt;</span></span>
-<span id="cb44-3"><a href="#cb44-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_transform</span>(<span class="dv">2272</span>)</span>
-<span id="cb44-4"><a href="#cb44-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb44-5"><a href="#cb44-5" aria-hidden="true" tabindex="-1"></a>base_roads <span class="ot">&lt;-</span> <span class="fu">filter</span>(roads, MTFCC <span class="sc">%in%</span> <span class="fu">c</span>(<span class="st">"S1100"</span>, <span class="st">"S1200"</span>))   <span class="co"># highways + main arterials</span></span>
-<span id="cb44-6"><a href="#cb44-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb44-7"><a href="#cb44-7" aria-hidden="true" tabindex="-1"></a>game_routes <span class="ot">&lt;-</span> roads <span class="sc">|&gt;</span></span>
-<span id="cb44-8"><a href="#cb44-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">route =</span> <span class="fu">case_when</span>(</span>
-<span id="cb44-9"><a href="#cb44-9" aria-hidden="true" tabindex="-1"></a>    <span class="fu">str_detect</span>(FULLNAME, <span class="st">"^I- ?95"</span>)        <span class="sc">~</span> <span class="st">"I-95"</span>,</span>
-<span id="cb44-10"><a href="#cb44-10" aria-hidden="true" tabindex="-1"></a>    <span class="fu">str_detect</span>(FULLNAME, <span class="st">"^I- ?76"</span>)        <span class="sc">~</span> <span class="st">"I-76"</span>,</span>
-<span id="cb44-11"><a href="#cb44-11" aria-hidden="true" tabindex="-1"></a>    <span class="fu">str_detect</span>(FULLNAME, <span class="st">"^[NS] Broad St"</span>) <span class="sc">~</span> <span class="st">"Broad Street"</span>,</span>
-<span id="cb44-12"><a href="#cb44-12" aria-hidden="true" tabindex="-1"></a>    <span class="fu">str_detect</span>(FULLNAME, <span class="st">"Pattison Ave"</span>)   <span class="sc">~</span> <span class="st">"Pattison Avenue"</span>,</span>
-<span id="cb44-13"><a href="#cb44-13" aria-hidden="true" tabindex="-1"></a>    <span class="fu">str_detect</span>(FULLNAME, <span class="st">"Packer Ave"</span>)     <span class="sc">~</span> <span class="st">"Packer Avenue"</span>,</span>
-<span id="cb44-14"><a href="#cb44-14" aria-hidden="true" tabindex="-1"></a>    <span class="fu">str_detect</span>(FULLNAME, <span class="st">"Roosevelt Blvd"</span>) <span class="sc">~</span> <span class="st">"Roosevelt Blvd"</span>,</span>
-<span id="cb44-15"><a href="#cb44-15" aria-hidden="true" tabindex="-1"></a>    <span class="cn">TRUE</span> <span class="sc">~</span> <span class="cn">NA_character_</span>)) <span class="sc">|&gt;</span></span>
-<span id="cb44-16"><a href="#cb44-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(route)) <span class="sc">|&gt;</span></span>
-<span id="cb44-17"><a href="#cb44-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(route) <span class="sc">|&gt;</span></span>
-<span id="cb44-18"><a href="#cb44-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">geometry =</span> <span class="fu">st_union</span>(geometry), <span class="at">.groups =</span> <span class="st">"drop"</span>)</span>
-<span id="cb44-19"><a href="#cb44-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb44-20"><a href="#cb44-20" aria-hidden="true" tabindex="-1"></a><span class="fu">count</span>(<span class="fu">st_drop_geometry</span>(game_routes), route)   <span class="co"># should list all six routes</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb45"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a>get_layer <span class="ot">&lt;-</span> <span class="cf">function</span>(name) {</span>
+<span id="cb45-2"><a href="#cb45-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_read</span>(<span class="fu">paste0</span>(<span class="st">"https://services.arcgis.com/fLeGjb7u4uXqeF9q/arcgis/rest/services/"</span>,</span>
+<span id="cb45-3"><a href="#cb45-3" aria-hidden="true" tabindex="-1"></a>                 name, <span class="st">"/FeatureServer/0/query?where=1%3D1&amp;outFields=*&amp;outSR=4326&amp;f=geojson"</span>),</span>
+<span id="cb45-4"><a href="#cb45-4" aria-hidden="true" tabindex="-1"></a>          <span class="at">quiet =</span> <span class="cn">TRUE</span>) <span class="sc">|&gt;</span></span>
+<span id="cb45-5"><a href="#cb45-5" aria-hidden="true" tabindex="-1"></a>    <span class="fu">st_transform</span>(<span class="dv">2272</span>)                                     <span class="co"># PA South, feet</span></span>
+<span id="cb45-6"><a href="#cb45-6" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb45-7"><a href="#cb45-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb45-8"><a href="#cb45-8" aria-hidden="true" tabindex="-1"></a>phl       <span class="ot">&lt;-</span> <span class="fu">get_layer</span>(<span class="st">"City_Limits"</span>) <span class="sc">|&gt;</span> <span class="fu">st_union</span>() <span class="sc">|&gt;</span> <span class="fu">st_sf</span>()</span>
+<span id="cb45-9"><a href="#cb45-9" aria-hidden="true" tabindex="-1"></a>districts <span class="ot">&lt;-</span> <span class="fu">get_layer</span>(<span class="st">"Boundaries_District"</span>) <span class="sc">|&gt;</span> <span class="fu">select</span>(<span class="at">district =</span> dist_numc)</span>
+<span id="cb45-10"><a href="#cb45-10" aria-hidden="true" tabindex="-1"></a>psa       <span class="ot">&lt;-</span> <span class="fu">get_layer</span>(<span class="st">"Boundaries_PSA"</span>) <span class="sc">|&gt;</span> <span class="fu">select</span>(psa_num, <span class="at">district =</span> dist_numc)</span>
+<span id="cb45-11"><a href="#cb45-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb45-12"><a href="#cb45-12" aria-hidden="true" tabindex="-1"></a>fishnet <span class="ot">&lt;-</span> <span class="fu">st_sf</span>(<span class="at">geometry =</span> <span class="fu">st_make_grid</span>(phl, <span class="at">cellsize =</span> <span class="dv">500</span>, <span class="at">square =</span> <span class="cn">TRUE</span>))</span>
+<span id="cb45-13"><a href="#cb45-13" aria-hidden="true" tabindex="-1"></a>fishnet <span class="ot">&lt;-</span> fishnet[phl, ] <span class="sc">|&gt;</span> <span class="fu">mutate</span>(<span class="at">cell_id =</span> <span class="fu">row_number</span>())</span>
+<span id="cb45-14"><a href="#cb45-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb45-15"><a href="#cb45-15" aria-hidden="true" tabindex="-1"></a><span class="co"># district and PSA for each cell (by its centre; edge cells take the nearest)</span></span>
+<span id="cb45-16"><a href="#cb45-16" aria-hidden="true" tabindex="-1"></a>cent <span class="ot">&lt;-</span> <span class="fu">st_centroid</span>(<span class="fu">st_geometry</span>(fishnet))</span>
+<span id="cb45-17"><a href="#cb45-17" aria-hidden="true" tabindex="-1"></a>fishnet<span class="sc">$</span>district <span class="ot">&lt;-</span> districts<span class="sc">$</span>district[<span class="fu">st_nearest_feature</span>(cent, districts)]</span>
+<span id="cb45-18"><a href="#cb45-18" aria-hidden="true" tabindex="-1"></a>fishnet<span class="sc">$</span>psa_num  <span class="ot">&lt;-</span> psa<span class="sc">$</span>psa_num[<span class="fu">st_nearest_feature</span>(cent, psa)]</span>
+<span id="cb45-19"><a href="#cb45-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb45-20"><a href="#cb45-20" aria-hidden="true" tabindex="-1"></a><span class="fu">nrow</span>(fishnet)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
-<pre><code># A tibble: 6 × 2
-  route               n
-  &lt;chr&gt;           &lt;int&gt;
-1 Broad Street        1
-2 I-76                1
-3 I-95                1
-4 Packer Avenue       1
-5 Pattison Avenue     1
-6 Roosevelt Blvd      1</code></pre>
+<pre><code>[1] 16402</code></pre>
 </div>
+</div>
+<p><strong>Add crashes to fishnet:</strong> Sundays only, certain game-day and certain non-game-day groups (<code>crash_lvl</code>), split into time windows. The exposure is the number of Sundays × hours in the window, so game and non-game rows are comparable.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb47"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb47-1"><a href="#cb47-1" aria-hidden="true" tabindex="-1"></a>windows   <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"Pre-game 9am-1pm"</span>, <span class="st">"During 1-4pm"</span>, <span class="st">"Post-game 4-8pm"</span>, <span class="st">"Other hours"</span>)</span>
+<span id="cb47-2"><a href="#cb47-2" aria-hidden="true" tabindex="-1"></a>win_hours <span class="ot">&lt;-</span> <span class="fu">tibble</span>(<span class="at">window =</span> windows, <span class="at">hours =</span> <span class="fu">c</span>(<span class="dv">4</span>, <span class="dv">3</span>, <span class="dv">4</span>, <span class="dv">13</span>))</span>
+<span id="cb47-3"><a href="#cb47-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb47-4"><a href="#cb47-4" aria-hidden="true" tabindex="-1"></a>sun_days <span class="ot">&lt;-</span> crash_lvl <span class="sc">|&gt;</span></span>
+<span id="cb47-5"><a href="#cb47-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(day_of_week <span class="sc">==</span> <span class="dv">1</span>) <span class="sc">|&gt;</span></span>
+<span id="cb47-6"><a href="#cb47-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">distinct</span>(crash_year, crash_month, n_dates, game_day) <span class="sc">|&gt;</span></span>
+<span id="cb47-7"><a href="#cb47-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(game_day) <span class="sc">|&gt;</span></span>
+<span id="cb47-8"><a href="#cb47-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">days =</span> <span class="fu">sum</span>(n_dates), <span class="at">.groups =</span> <span class="st">"drop"</span>)</span>
+<span id="cb47-9"><a href="#cb47-9" aria-hidden="true" tabindex="-1"></a>sun_days</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 2 × 2
+  game_day      days
+  &lt;fct&gt;        &lt;int&gt;
+1 Non-game day   427
+2 Game day        31</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb49"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb49-1"><a href="#cb49-1" aria-hidden="true" tabindex="-1"></a>crash_pts <span class="ot">&lt;-</span> crash_lvl <span class="sc">|&gt;</span></span>
+<span id="cb49-2"><a href="#cb49-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(day_of_week <span class="sc">==</span> <span class="dv">1</span>, <span class="sc">!</span><span class="fu">is.na</span>(hour_of_day), <span class="sc">!</span><span class="fu">is.na</span>(dec_lat), <span class="sc">!</span><span class="fu">is.na</span>(dec_long)) <span class="sc">|&gt;</span></span>
+<span id="cb49-3"><a href="#cb49-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">window =</span> <span class="fu">case_when</span>(hour_of_day <span class="sc">%in%</span> <span class="dv">9</span><span class="sc">:</span><span class="dv">12</span>  <span class="sc">~</span> windows[<span class="dv">1</span>],</span>
+<span id="cb49-4"><a href="#cb49-4" aria-hidden="true" tabindex="-1"></a>                            hour_of_day <span class="sc">%in%</span> <span class="dv">13</span><span class="sc">:</span><span class="dv">15</span> <span class="sc">~</span> windows[<span class="dv">2</span>],</span>
+<span id="cb49-5"><a href="#cb49-5" aria-hidden="true" tabindex="-1"></a>                            hour_of_day <span class="sc">%in%</span> <span class="dv">16</span><span class="sc">:</span><span class="dv">19</span> <span class="sc">~</span> windows[<span class="dv">3</span>],</span>
+<span id="cb49-6"><a href="#cb49-6" aria-hidden="true" tabindex="-1"></a>                            <span class="cn">TRUE</span>                   <span class="sc">~</span> windows[<span class="dv">4</span>])) <span class="sc">|&gt;</span></span>
+<span id="cb49-7"><a href="#cb49-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_as_sf</span>(<span class="at">coords =</span> <span class="fu">c</span>(<span class="st">"dec_long"</span>, <span class="st">"dec_lat"</span>), <span class="at">crs =</span> <span class="dv">4326</span>) <span class="sc">|&gt;</span></span>
+<span id="cb49-8"><a href="#cb49-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_transform</span>(<span class="dv">2272</span>) <span class="sc">|&gt;</span></span>
+<span id="cb49-9"><a href="#cb49-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_join</span>(<span class="fu">select</span>(fishnet, cell_id)) <span class="sc">|&gt;</span></span>
+<span id="cb49-10"><a href="#cb49-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">is.na</span>(cell_id))</span>
+<span id="cb49-11"><a href="#cb49-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb49-12"><a href="#cb49-12" aria-hidden="true" tabindex="-1"></a>panel <span class="ot">&lt;-</span> <span class="fu">expand_grid</span>(<span class="at">cell_id =</span> fishnet<span class="sc">$</span>cell_id,</span>
+<span id="cb49-13"><a href="#cb49-13" aria-hidden="true" tabindex="-1"></a>                     <span class="at">game_day =</span> <span class="fu">factor</span>(<span class="fu">c</span>(<span class="st">"Non-game day"</span>, <span class="st">"Game day"</span>),</span>
+<span id="cb49-14"><a href="#cb49-14" aria-hidden="true" tabindex="-1"></a>                                       <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"Non-game day"</span>, <span class="st">"Game day"</span>)),</span>
+<span id="cb49-15"><a href="#cb49-15" aria-hidden="true" tabindex="-1"></a>                     <span class="at">window =</span> <span class="fu">factor</span>(windows, <span class="at">levels =</span> windows)) <span class="sc">|&gt;</span></span>
+<span id="cb49-16"><a href="#cb49-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(crash_pts <span class="sc">|&gt;</span> <span class="fu">st_drop_geometry</span>() <span class="sc">|&gt;</span></span>
+<span id="cb49-17"><a href="#cb49-17" aria-hidden="true" tabindex="-1"></a>              <span class="fu">count</span>(cell_id, game_day, window, <span class="at">name =</span> <span class="st">"crashes"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb49-18"><a href="#cb49-18" aria-hidden="true" tabindex="-1"></a>              <span class="fu">mutate</span>(<span class="at">window =</span> <span class="fu">factor</span>(window, <span class="at">levels =</span> windows)),</span>
+<span id="cb49-19"><a href="#cb49-19" aria-hidden="true" tabindex="-1"></a>            <span class="at">by =</span> <span class="fu">c</span>(<span class="st">"cell_id"</span>, <span class="st">"game_day"</span>, <span class="st">"window"</span>)) <span class="sc">|&gt;</span></span>
+<span id="cb49-20"><a href="#cb49-20" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">crashes =</span> <span class="fu">replace_na</span>(crashes, <span class="dv">0</span>L)) <span class="sc">|&gt;</span></span>
+<span id="cb49-21"><a href="#cb49-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(sun_days, <span class="at">by =</span> <span class="st">"game_day"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb49-22"><a href="#cb49-22" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(<span class="fu">mutate</span>(win_hours, <span class="at">window =</span> <span class="fu">factor</span>(window, <span class="at">levels =</span> windows)), <span class="at">by =</span> <span class="st">"window"</span>) <span class="sc">|&gt;</span></span>
+<span id="cb49-23"><a href="#cb49-23" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">exposure =</span> days <span class="sc">*</span> hours)                         <span class="co"># Sunday-hours observed</span></span>
+<span id="cb49-24"><a href="#cb49-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb49-25"><a href="#cb49-25" aria-hidden="true" tabindex="-1"></a><span class="co"># total Sunday crashes per cell (used for the hotspot analysis)</span></span>
+<span id="cb49-26"><a href="#cb49-26" aria-hidden="true" tabindex="-1"></a>fishnet <span class="ot">&lt;-</span> fishnet <span class="sc">|&gt;</span></span>
+<span id="cb49-27"><a href="#cb49-27" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(panel <span class="sc">|&gt;</span> <span class="fu">group_by</span>(cell_id) <span class="sc">|&gt;</span> <span class="fu">summarise</span>(<span class="at">crashes_total =</span> <span class="fu">sum</span>(crashes)),</span>
+<span id="cb49-28"><a href="#cb49-28" aria-hidden="true" tabindex="-1"></a>            <span class="at">by =</span> <span class="st">"cell_id"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb46"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb46-1"><a href="#cb46-1" aria-hidden="true" tabindex="-1"></a>city_box <span class="ot">&lt;-</span> <span class="fu">st_as_sfc</span>(<span class="fu">st_bbox</span>(hex_map))</span>
-<span id="cb46-2"><a href="#cb46-2" aria-hidden="true" tabindex="-1"></a>game_routes <span class="ot">&lt;-</span> <span class="fu">st_intersection</span>(game_routes, city_box)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-stderr">
-<pre><code>Warning: attribute variables are assumed to be spatially constant throughout
-all geometries</code></pre>
-</div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb48"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb48-1"><a href="#cb48-1" aria-hidden="true" tabindex="-1"></a>base_roads  <span class="ot">&lt;-</span> <span class="fu">st_intersection</span>(base_roads, city_box)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-stderr">
-<pre><code>Warning: attribute variables are assumed to be spatially constant throughout
-all geometries</code></pre>
-</div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb50"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb50-1"><a href="#cb50-1" aria-hidden="true" tabindex="-1"></a>route_labels <span class="ot">&lt;-</span> game_routes <span class="sc">|&gt;</span></span>
-<span id="cb50-2"><a href="#cb50-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">geometry =</span> <span class="fu">st_point_on_surface</span>(geometry))</span>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb50"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb50-1"><a href="#cb50-1" aria-hidden="true" tabindex="-1"></a>nb <span class="ot">&lt;-</span> <span class="fu">poly2nb</span>(fishnet, <span class="at">queen =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb50-2"><a href="#cb50-2" aria-hidden="true" tabindex="-1"></a>lw <span class="ot">&lt;-</span> <span class="fu">nb2listw</span>(nb, <span class="at">style =</span> <span class="st">"W"</span>, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
 <span id="cb50-3"><a href="#cb50-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb50-4"><a href="#cb50-4" aria-hidden="true" tabindex="-1"></a>route_cols <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"I-95"</span> <span class="ot">=</span> <span class="st">"#1B1B1B"</span>, <span class="st">"I-76"</span> <span class="ot">=</span> <span class="st">"#5A5A5A"</span>, <span class="st">"Broad Street"</span> <span class="ot">=</span> <span class="st">"#E69F00"</span>,</span>
-<span id="cb50-5"><a href="#cb50-5" aria-hidden="true" tabindex="-1"></a>                <span class="st">"Pattison Avenue"</span> <span class="ot">=</span> <span class="st">"#009E73"</span>, <span class="st">"Packer Avenue"</span> <span class="ot">=</span> <span class="st">"#7B3294"</span>,</span>
-<span id="cb50-6"><a href="#cb50-6" aria-hidden="true" tabindex="-1"></a>                <span class="st">"Roosevelt Blvd"</span> <span class="ot">=</span> <span class="st">"#0072B2"</span>)</span>
-<span id="cb50-7"><a href="#cb50-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb50-8"><a href="#cb50-8" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>() <span class="sc">+</span></span>
-<span id="cb50-9"><a href="#cb50-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_sf</span>(<span class="at">data =</span> hex_lq, <span class="at">fill =</span> <span class="st">"grey93"</span>, <span class="at">colour =</span> <span class="cn">NA</span>) <span class="sc">+</span></span>
-<span id="cb50-10"><a href="#cb50-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_sf</span>(<span class="at">data =</span> hex_map, <span class="fu">aes</span>(<span class="at">fill =</span> log2_lq), <span class="at">colour =</span> <span class="st">"white"</span>, <span class="at">linewidth =</span> <span class="fl">0.1</span>, <span class="at">alpha =</span> <span class="fl">0.85</span>) <span class="sc">+</span></span>
-<span id="cb50-11"><a href="#cb50-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_sf</span>(<span class="at">data =</span> <span class="fu">filter</span>(hex_map, p_value <span class="sc">&lt;</span> <span class="fl">0.05</span>), <span class="at">fill =</span> <span class="cn">NA</span>, <span class="at">colour =</span> <span class="st">"black"</span>, <span class="at">linewidth =</span> <span class="fl">0.6</span>) <span class="sc">+</span></span>
-<span id="cb50-12"><a href="#cb50-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_sf</span>(<span class="at">data =</span> base_roads, <span class="at">colour =</span> <span class="st">"grey55"</span>, <span class="at">linewidth =</span> <span class="fl">0.2</span>) <span class="sc">+</span></span>
-<span id="cb50-13"><a href="#cb50-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_sf</span>(<span class="at">data =</span> game_routes, <span class="fu">aes</span>(<span class="at">colour =</span> route), <span class="at">linewidth =</span> <span class="fl">1.1</span>) <span class="sc">+</span></span>
-<span id="cb50-14"><a href="#cb50-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_sf</span>(<span class="at">data =</span> linc_pt, <span class="at">shape =</span> <span class="dv">8</span>, <span class="at">size =</span> <span class="dv">5</span>, <span class="at">stroke =</span> <span class="fl">1.4</span>) <span class="sc">+</span></span>
-<span id="cb50-15"><a href="#cb50-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_sf_label</span>(<span class="at">data =</span> route_labels, <span class="fu">aes</span>(<span class="at">label =</span> route, <span class="at">colour =</span> route),</span>
-<span id="cb50-16"><a href="#cb50-16" aria-hidden="true" tabindex="-1"></a>                <span class="at">size =</span> <span class="dv">3</span>, <span class="at">label.size =</span> <span class="dv">0</span>, <span class="at">fill =</span> <span class="fu">alpha</span>(<span class="st">"white"</span>, <span class="fl">0.8</span>), <span class="at">show.legend =</span> <span class="cn">FALSE</span>) <span class="sc">+</span></span>
-<span id="cb50-17"><a href="#cb50-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_fill_gradient2</span>(<span class="at">low =</span> <span class="st">"#3B6FB6"</span>, <span class="at">mid =</span> <span class="st">"grey97"</span>, <span class="at">high =</span> <span class="st">"#C8102E"</span>, <span class="at">midpoint =</span> <span class="dv">0</span>,</span>
-<span id="cb50-18"><a href="#cb50-18" aria-hidden="true" tabindex="-1"></a>                       <span class="at">limits =</span> <span class="fu">c</span>(<span class="sc">-</span><span class="dv">2</span>, <span class="dv">2</span>), <span class="at">breaks =</span> <span class="sc">-</span><span class="dv">2</span><span class="sc">:</span><span class="dv">2</span>,</span>
-<span id="cb50-19"><a href="#cb50-19" aria-hidden="true" tabindex="-1"></a>                       <span class="at">labels =</span> <span class="fu">c</span>(<span class="st">"0.25x"</span>, <span class="st">"0.5x"</span>, <span class="st">"same"</span>, <span class="st">"2x"</span>, <span class="st">"4x"</span>),</span>
-<span id="cb50-20"><a href="#cb50-20" aria-hidden="true" tabindex="-1"></a>                       <span class="at">name =</span> <span class="st">"Share of crashes</span><span class="sc">\n</span><span class="st">on game days</span><span class="sc">\n</span><span class="st">vs normal Sundays"</span>) <span class="sc">+</span></span>
-<span id="cb50-21"><a href="#cb50-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_colour_manual</span>(<span class="at">values =</span> route_cols, <span class="at">name =</span> <span class="st">"Game-day routes"</span>) <span class="sc">+</span></span>
-<span id="cb50-22"><a href="#cb50-22" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">title =</span> <span class="st">"Where is game-day crash risk concentrated?"</span>,</span>
-<span id="cb50-23"><a href="#cb50-23" aria-hidden="true" tabindex="-1"></a>       <span class="at">subtitle =</span> <span class="st">"Crash share on Eagles game Sundays vs normal Sundays, with routes to Lincoln Financial Field</span><span class="sc">\n</span><span class="st">Black outline = p &lt; 0.05   * = Lincoln Financial Field"</span>,</span>
-<span id="cb50-24"><a href="#cb50-24" aria-hidden="true" tabindex="-1"></a>       <span class="at">caption =</span> <span class="st">"Sundays only, 2011-2024. ~2 km hexagons with 40+ crashes. Roads: US Census TIGER."</span>) <span class="sc">+</span></span>
-<span id="cb50-25"><a href="#cb50-25" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_void</span>() <span class="sc">+</span></span>
-<span id="cb50-26"><a href="#cb50-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme</span>(<span class="at">legend.position =</span> <span class="st">"right"</span>, <span class="at">plot.title =</span> <span class="fu">element_text</span>(<span class="at">face =</span> <span class="st">"bold"</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-stderr">
-<pre><code>Warning: The `label.size` argument of `geom_label()` is deprecated as of ggplot2 3.5.0.
-ℹ Please use the `linewidth` argument instead.</code></pre>
-</div>
-<div class="cell-output-display">
-<div>
-<figure class="figure">
-<p><img src="download_crashes_files/figure-html/unnamed-chunk-15-1.png" class="img-fluid figure-img" width="672"></p>
-</figure>
-</div>
-</div>
-</div>
-<p>Citywide, game Sundays have fewer crashes, because people are home watching. The “mayhem” story is local and timed: around the stadium, and after the final whistle. This splits crashes per Sunday by <strong>time window</strong> and by <strong>distance to Lincoln Financial Field</strong>.</p>
-<div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb52"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb52-1"><a href="#cb52-1" aria-hidden="true" tabindex="-1"></a>linc <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="at">lon =</span> <span class="sc">-</span><span class="fl">75.1675</span>, <span class="at">lat =</span> <span class="fl">39.9008</span>)</span>
-<span id="cb52-2"><a href="#cb52-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb52-3"><a href="#cb52-3" aria-hidden="true" tabindex="-1"></a>crash_win <span class="ot">&lt;-</span> crash_lvl <span class="sc">|&gt;</span></span>
-<span id="cb52-4"><a href="#cb52-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(day_of_week <span class="sc">==</span> <span class="dv">1</span>, <span class="sc">!</span><span class="fu">is.na</span>(hour_of_day)) <span class="sc">|&gt;</span></span>
-<span id="cb52-5"><a href="#cb52-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
-<span id="cb52-6"><a href="#cb52-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">window =</span> <span class="fu">case_when</span>(hour_of_day <span class="sc">%in%</span> <span class="dv">9</span><span class="sc">:</span><span class="dv">12</span>  <span class="sc">~</span> <span class="st">"1 Pre-game (9am-1pm)"</span>,</span>
-<span id="cb52-7"><a href="#cb52-7" aria-hidden="true" tabindex="-1"></a>                       hour_of_day <span class="sc">%in%</span> <span class="dv">13</span><span class="sc">:</span><span class="dv">15</span> <span class="sc">~</span> <span class="st">"2 During game (1-4pm)"</span>,</span>
-<span id="cb52-8"><a href="#cb52-8" aria-hidden="true" tabindex="-1"></a>                       hour_of_day <span class="sc">%in%</span> <span class="dv">16</span><span class="sc">:</span><span class="dv">19</span> <span class="sc">~</span> <span class="st">"3 Post-game (4-8pm)"</span>,</span>
-<span id="cb52-9"><a href="#cb52-9" aria-hidden="true" tabindex="-1"></a>                       hour_of_day <span class="sc">%in%</span> <span class="dv">20</span><span class="sc">:</span><span class="dv">23</span> <span class="sc">~</span> <span class="st">"4 Night (8pm-12am)"</span>,</span>
-<span id="cb52-10"><a href="#cb52-10" aria-hidden="true" tabindex="-1"></a>                       <span class="cn">TRUE</span>                   <span class="sc">~</span> <span class="st">"5 Early morning (12-9am)"</span>),</span>
-<span id="cb52-11"><a href="#cb52-11" aria-hidden="true" tabindex="-1"></a>    <span class="at">km_to_linc =</span> <span class="dv">6371</span> <span class="sc">*</span> <span class="dv">2</span> <span class="sc">*</span> <span class="fu">asin</span>(<span class="fu">sqrt</span>(<span class="fu">sin</span>((dec_lat <span class="sc">-</span> linc[<span class="st">"lat"</span>]) <span class="sc">*</span> pi <span class="sc">/</span> <span class="dv">360</span>)<span class="sc">^</span><span class="dv">2</span> <span class="sc">+</span></span>
-<span id="cb52-12"><a href="#cb52-12" aria-hidden="true" tabindex="-1"></a>                                        <span class="fu">cos</span>(dec_lat <span class="sc">*</span> pi <span class="sc">/</span> <span class="dv">180</span>) <span class="sc">*</span> <span class="fu">cos</span>(linc[<span class="st">"lat"</span>] <span class="sc">*</span> pi <span class="sc">/</span> <span class="dv">180</span>) <span class="sc">*</span></span>
-<span id="cb52-13"><a href="#cb52-13" aria-hidden="true" tabindex="-1"></a>                                        <span class="fu">sin</span>((dec_long <span class="sc">-</span> linc[<span class="st">"lon"</span>]) <span class="sc">*</span> pi <span class="sc">/</span> <span class="dv">360</span>)<span class="sc">^</span><span class="dv">2</span>)),</span>
-<span id="cb52-14"><a href="#cb52-14" aria-hidden="true" tabindex="-1"></a>    <span class="at">area =</span> <span class="fu">if_else</span>(km_to_linc <span class="sc">&lt;=</span> <span class="dv">3</span>, <span class="st">"Within 3 km of the Linc"</span>, <span class="st">"Rest of city"</span>))</span>
-<span id="cb52-15"><a href="#cb52-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb52-16"><a href="#cb52-16" aria-hidden="true" tabindex="-1"></a>days_by_group <span class="ot">&lt;-</span> sun <span class="sc">|&gt;</span> <span class="fu">group_by</span>(game_day) <span class="sc">|&gt;</span> <span class="fu">summarise</span>(<span class="at">days =</span> <span class="fu">sum</span>(n_dates))</span>
-<span id="cb52-17"><a href="#cb52-17" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb52-18"><a href="#cb52-18" aria-hidden="true" tabindex="-1"></a>win_rates <span class="ot">&lt;-</span> crash_win <span class="sc">|&gt;</span></span>
-<span id="cb52-19"><a href="#cb52-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">count</span>(game_day, area, window, <span class="at">name =</span> <span class="st">"crashes"</span>) <span class="sc">|&gt;</span></span>
-<span id="cb52-20"><a href="#cb52-20" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(days_by_group, <span class="at">by =</span> <span class="st">"game_day"</span>) <span class="sc">|&gt;</span></span>
-<span id="cb52-21"><a href="#cb52-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">per_day =</span> crashes <span class="sc">/</span> days)</span>
-<span id="cb52-22"><a href="#cb52-22" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb52-23"><a href="#cb52-23" aria-hidden="true" tabindex="-1"></a>win_rates <span class="sc">|&gt;</span></span>
-<span id="cb52-24"><a href="#cb52-24" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(area, window, game_day, per_day) <span class="sc">|&gt;</span></span>
-<span id="cb52-25"><a href="#cb52-25" aria-hidden="true" tabindex="-1"></a>  <span class="fu">pivot_wider</span>(<span class="at">names_from =</span> game_day, <span class="at">values_from =</span> per_day) <span class="sc">|&gt;</span></span>
-<span id="cb52-26"><a href="#cb52-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">pct_change =</span> <span class="fu">round</span>(<span class="dv">100</span> <span class="sc">*</span> (<span class="st">`</span><span class="at">Game day</span><span class="st">`</span> <span class="sc">/</span> <span class="st">`</span><span class="at">Non-game day</span><span class="st">`</span> <span class="sc">-</span> <span class="dv">1</span>), <span class="dv">1</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-stdout">
-<pre><code># A tibble: 10 × 5
-   area                    window           `Non-game day` `Game day` pct_change
-   &lt;chr&gt;                   &lt;chr&gt;                     &lt;dbl&gt;      &lt;dbl&gt;      &lt;dbl&gt;
- 1 Rest of city            1 Pre-game (9am…         2.26       1.61        -28.8
- 2 Rest of city            2 During game (…         2.76       1.90        -31.1
- 3 Rest of city            3 Post-game (4-…         3.51       2.06        -41.1
- 4 Rest of city            4 Night (8pm-12…         2.75       1.68        -39  
- 5 Rest of city            5 Early morning…         6.09       3.32        -45.5
- 6 Within 3 km of the Linc 1 Pre-game (9am…         0.0937     0.0645      -31.1
- 7 Within 3 km of the Linc 2 During game (…         0.112      0.0645      -42.6
- 8 Within 3 km of the Linc 3 Post-game (4-…         0.157      0.0645      -58.9
- 9 Within 3 km of the Linc 4 Night (8pm-12…         0.0960     0.0645      -32.8
-10 Within 3 km of the Linc 5 Early morning…         0.272      0.0645      -76.3</code></pre>
-</div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb54"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb54-1"><a href="#cb54-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>(win_rates, <span class="fu">aes</span>(window, per_day, <span class="at">fill =</span> game_day)) <span class="sc">+</span></span>
-<span id="cb54-2"><a href="#cb54-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_col</span>(<span class="at">position =</span> <span class="st">"dodge"</span>) <span class="sc">+</span></span>
-<span id="cb54-3"><a href="#cb54-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">facet_wrap</span>(<span class="sc">~</span> area, <span class="at">scales =</span> <span class="st">"free_y"</span>) <span class="sc">+</span></span>
-<span id="cb54-4"><a href="#cb54-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_fill_manual</span>(<span class="at">values =</span> <span class="fu">c</span>(<span class="st">"Game day"</span> <span class="ot">=</span> <span class="st">"#004C54"</span>, <span class="st">"Non-game day"</span> <span class="ot">=</span> <span class="st">"#A5ACAF"</span>)) <span class="sc">+</span></span>
-<span id="cb54-5"><a href="#cb54-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">title =</span> <span class="st">"Crashes per Sunday by time window"</span>,</span>
-<span id="cb54-6"><a href="#cb54-6" aria-hidden="true" tabindex="-1"></a>       <span class="at">subtitle =</span> <span class="st">"Eagles game Sundays vs non-game Sundays, Philadelphia 2011-2024"</span>,</span>
-<span id="cb54-7"><a href="#cb54-7" aria-hidden="true" tabindex="-1"></a>       <span class="at">x =</span> <span class="cn">NULL</span>, <span class="at">y =</span> <span class="st">"Crashes per Sunday"</span>, <span class="at">fill =</span> <span class="cn">NULL</span>) <span class="sc">+</span></span>
-<span id="cb54-8"><a href="#cb54-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_minimal</span>() <span class="sc">+</span></span>
-<span id="cb54-9"><a href="#cb54-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme</span>(<span class="at">legend.position =</span> <span class="st">"top"</span>, <span class="at">axis.text.x =</span> <span class="fu">element_text</span>(<span class="at">angle =</span> <span class="dv">30</span>, <span class="at">hjust =</span> <span class="dv">1</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb50-4"><a href="#cb50-4" aria-hidden="true" tabindex="-1"></a>lisa <span class="ot">&lt;-</span> <span class="fu">localmoran</span>(fishnet<span class="sc">$</span>crashes_total, lw, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb50-5"><a href="#cb50-5" aria-hidden="true" tabindex="-1"></a>fishnet <span class="ot">&lt;-</span> fishnet <span class="sc">|&gt;</span></span>
+<span id="cb50-6"><a href="#cb50-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">local_i   =</span> lisa[, <span class="st">"Ii"</span>],</span>
+<span id="cb50-7"><a href="#cb50-7" aria-hidden="true" tabindex="-1"></a>         <span class="at">lisa_p    =</span> lisa[, <span class="dv">5</span>],</span>
+<span id="cb50-8"><a href="#cb50-8" aria-hidden="true" tabindex="-1"></a>         <span class="at">lag_total =</span> <span class="fu">lag.listw</span>(lw, crashes_total, <span class="at">zero.policy =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb50-9"><a href="#cb50-9" aria-hidden="true" tabindex="-1"></a>         <span class="at">hotspot   =</span> <span class="fu">as.integer</span>(lisa_p <span class="sc">&lt;</span> <span class="fl">0.05</span> <span class="sc">&amp;</span> crashes_total <span class="sc">&gt;</span> <span class="fu">mean</span>(crashes_total) <span class="sc">&amp;</span></span>
+<span id="cb50-10"><a href="#cb50-10" aria-hidden="true" tabindex="-1"></a>                                  lag_total <span class="sc">&gt;</span> <span class="fu">mean</span>(crashes_total)))</span>
+<span id="cb50-11"><a href="#cb50-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb50-12"><a href="#cb50-12" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>() <span class="sc">+</span></span>
+<span id="cb50-13"><a href="#cb50-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_sf</span>(<span class="at">data =</span> phl, <span class="at">fill =</span> <span class="st">"grey96"</span>, <span class="at">colour =</span> <span class="st">"grey60"</span>) <span class="sc">+</span></span>
+<span id="cb50-14"><a href="#cb50-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_sf</span>(<span class="at">data =</span> <span class="fu">filter</span>(fishnet, hotspot <span class="sc">==</span> <span class="dv">1</span>), <span class="at">fill =</span> <span class="st">"#C8102E"</span>, <span class="at">colour =</span> <span class="cn">NA</span>) <span class="sc">+</span></span>
+<span id="cb50-15"><a href="#cb50-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">title =</span> <span class="st">"Sunday crash hotspots (LISA High-High, p &lt; 0.05)"</span>,</span>
+<span id="cb50-16"><a href="#cb50-16" aria-hidden="true" tabindex="-1"></a>       <span class="at">subtitle =</span> <span class="st">"500 ft cells, Philadelphia 2011-2024"</span>) <span class="sc">+</span></span>
+<span id="cb50-17"><a href="#cb50-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_void</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output-display">
 <div>
 <figure class="figure">
@@ -965,8 +990,93 @@ all geometries</code></pre>
 </div>
 </div>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb55"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb55-1"><a href="#cb55-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ggsave</span>(<span class="st">"eagles_gameday_routes_map.png"</span>, <span class="at">width =</span> <span class="dv">9</span>, <span class="at">height =</span> <span class="dv">9</span>, <span class="at">dpi =</span> <span class="dv">300</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb51"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb51-1"><a href="#cb51-1" aria-hidden="true" tabindex="-1"></a>m_tot <span class="ot">&lt;-</span> <span class="fu">mean</span>(fishnet<span class="sc">$</span>crashes_total)</span>
+<span id="cb51-2"><a href="#cb51-2" aria-hidden="true" tabindex="-1"></a>fishnet <span class="ot">&lt;-</span> fishnet <span class="sc">|&gt;</span></span>
+<span id="cb51-3"><a href="#cb51-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">lisa_cluster =</span> <span class="fu">case_when</span>(</span>
+<span id="cb51-4"><a href="#cb51-4" aria-hidden="true" tabindex="-1"></a>    lisa_p <span class="sc">&gt;=</span> <span class="fl">0.05</span>                              <span class="sc">~</span> <span class="st">"Not significant"</span>,</span>
+<span id="cb51-5"><a href="#cb51-5" aria-hidden="true" tabindex="-1"></a>    crashes_total <span class="sc">&gt;=</span> m_tot <span class="sc">&amp;</span> lag_total <span class="sc">&gt;=</span> m_tot <span class="sc">~</span> <span class="st">"High-High (hotspot)"</span>,</span>
+<span id="cb51-6"><a href="#cb51-6" aria-hidden="true" tabindex="-1"></a>    crashes_total <span class="sc">&lt;</span>  m_tot <span class="sc">&amp;</span> lag_total <span class="sc">&lt;</span>  m_tot <span class="sc">~</span> <span class="st">"Low-Low (coldspot)"</span>,</span>
+<span id="cb51-7"><a href="#cb51-7" aria-hidden="true" tabindex="-1"></a>    crashes_total <span class="sc">&gt;=</span> m_tot <span class="sc">&amp;</span> lag_total <span class="sc">&lt;</span>  m_tot <span class="sc">~</span> <span class="st">"High-Low (outlier)"</span>,</span>
+<span id="cb51-8"><a href="#cb51-8" aria-hidden="true" tabindex="-1"></a>    <span class="cn">TRUE</span>                                        <span class="sc">~</span> <span class="st">"Low-High (outlier)"</span>),</span>
+<span id="cb51-9"><a href="#cb51-9" aria-hidden="true" tabindex="-1"></a>    <span class="at">lisa_cluster =</span> <span class="fu">factor</span>(lisa_cluster, <span class="at">levels =</span> <span class="fu">c</span>(<span class="st">"High-High (hotspot)"</span>, <span class="st">"Low-Low (coldspot)"</span>,</span>
+<span id="cb51-10"><a href="#cb51-10" aria-hidden="true" tabindex="-1"></a>                                                   <span class="st">"High-Low (outlier)"</span>, <span class="st">"Low-High (outlier)"</span>,</span>
+<span id="cb51-11"><a href="#cb51-11" aria-hidden="true" tabindex="-1"></a>                                                   <span class="st">"Not significant"</span>)))</span>
+<span id="cb51-12"><a href="#cb51-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb51-13"><a href="#cb51-13" aria-hidden="true" tabindex="-1"></a><span class="fu">count</span>(<span class="fu">st_drop_geometry</span>(fishnet), lisa_cluster)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>         lisa_cluster     n
+1 High-High (hotspot)   887
+2  Low-High (outlier)   645
+3     Not significant 14870</code></pre>
 </div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb53"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb53-1"><a href="#cb53-1" aria-hidden="true" tabindex="-1"></a>linc_pt <span class="ot">&lt;-</span> <span class="fu">st_sfc</span>(<span class="fu">st_point</span>(<span class="fu">c</span>(<span class="sc">-</span><span class="fl">75.1675</span>, <span class="fl">39.9008</span>)), <span class="at">crs =</span> <span class="dv">4326</span>) <span class="sc">|&gt;</span> <span class="fu">st_transform</span>(<span class="dv">2272</span>)</span>
+<span id="cb53-2"><a href="#cb53-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb53-3"><a href="#cb53-3" aria-hidden="true" tabindex="-1"></a><span class="fu">ggplot</span>() <span class="sc">+</span></span>
+<span id="cb53-4"><a href="#cb53-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_sf</span>(<span class="at">data =</span> fishnet, <span class="fu">aes</span>(<span class="at">fill =</span> lisa_cluster), <span class="at">colour =</span> <span class="cn">NA</span>) <span class="sc">+</span></span>
+<span id="cb53-5"><a href="#cb53-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_sf</span>(<span class="at">data =</span> phl, <span class="at">fill =</span> <span class="cn">NA</span>, <span class="at">colour =</span> <span class="st">"grey30"</span>, <span class="at">linewidth =</span> <span class="fl">0.3</span>) <span class="sc">+</span></span>
+<span id="cb53-6"><a href="#cb53-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">geom_sf</span>(<span class="at">data =</span> linc_pt, <span class="at">shape =</span> <span class="dv">8</span>, <span class="at">size =</span> <span class="dv">4</span>, <span class="at">stroke =</span> <span class="fl">1.2</span>) <span class="sc">+</span></span>
+<span id="cb53-7"><a href="#cb53-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">scale_fill_manual</span>(<span class="at">values =</span> <span class="fu">c</span>(<span class="st">"High-High (hotspot)"</span> <span class="ot">=</span> <span class="st">"#C8102E"</span>, <span class="st">"Low-Low (coldspot)"</span> <span class="ot">=</span> <span class="st">"#2C5DA8"</span>,</span>
+<span id="cb53-8"><a href="#cb53-8" aria-hidden="true" tabindex="-1"></a>                               <span class="st">"High-Low (outlier)"</span> <span class="ot">=</span> <span class="st">"#F4A6A6"</span>, <span class="st">"Low-High (outlier)"</span> <span class="ot">=</span> <span class="st">"#9CC3E6"</span>,</span>
+<span id="cb53-9"><a href="#cb53-9" aria-hidden="true" tabindex="-1"></a>                               <span class="st">"Not significant"</span> <span class="ot">=</span> <span class="st">"grey92"</span>),</span>
+<span id="cb53-10"><a href="#cb53-10" aria-hidden="true" tabindex="-1"></a>                    <span class="at">drop =</span> <span class="cn">FALSE</span>, <span class="at">name =</span> <span class="st">"LISA cluster"</span>) <span class="sc">+</span></span>
+<span id="cb53-11"><a href="#cb53-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">labs</span>(<span class="at">title =</span> <span class="st">"Local Moran's I: Sunday crash clusters"</span>,</span>
+<span id="cb53-12"><a href="#cb53-12" aria-hidden="true" tabindex="-1"></a>       <span class="at">subtitle =</span> <span class="st">"500 ft cells, Philadelphia 2011-2024, p &lt; 0.05   * = Lincoln Financial Field"</span>) <span class="sc">+</span></span>
+<span id="cb53-13"><a href="#cb53-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">theme_void</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="download_crashes_files/figure-html/unnamed-chunk-17-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb54"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb54-1"><a href="#cb54-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ggsave</span>(<span class="st">"lisa_clusters_map.png"</span>, <span class="at">width =</span> <span class="dv">8</span>, <span class="at">height =</span> <span class="dv">8</span>, <span class="at">dpi =</span> <span class="dv">300</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
+<section id="poisson-distribution" class="level1">
+<h1>5. Poisson distribution</h1>
+<p><strong>Predictors</strong></p>
+<p>They are tailored to conditions that PennDOT can use to predict crash locations in each hexagon (within their Police Service Area)</p>
+<ul>
+<li><code>dist_linc_mi</code>: miles from the hexagon centroid to Lincoln Financial Field</li>
+<li><code>on_visionzero_mi</code>: Whether the hexagon centroid is within 100ft of a Vision Zero route (binary)</li>
+<li><code>liquor_1000ft</code>: Number of liquor licenses within 1000ft of the hexagon centroid (OpenStreetMap) (e.g.&nbsp;hotels, liquor store, pub)</li>
+<li><code>hour_of_day</code></li>
+<li><code>weather</code></li>
+<li>fixed effects, <code>districts</code></li>
+<li>game-specific:
+<ul>
+<li><code>game_status</code>: before/during/after game
+<ul>
+<li>for game_status == after, <code>game_outcome</code>: whether the Eagles won or lost</li>
+</ul></li>
+<li><code>mean_attendance:</code> Attendance number for the game</li>
+</ul></li>
+</ul>
+<section id="a.-checking-poisson-assumptions" class="level2">
+<h2 class="anchored" data-anchor-id="a.-checking-poisson-assumptions">5a. Checking Poisson assumptions</h2>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb55"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb55-1"><a href="#cb55-1" aria-hidden="true" tabindex="-1"></a><span class="fu">c</span>(<span class="at">mean =</span> <span class="fu">mean</span>(fishnet<span class="sc">$</span>crashes_total), <span class="at">variance =</span> <span class="fu">var</span>(fishnet<span class="sc">$</span>crashes_total))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>     mean  variance 
+0.4918912 1.5131651 </code></pre>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb57"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb57-1"><a href="#cb57-1" aria-hidden="true" tabindex="-1"></a><span class="fu">hist</span>(fishnet<span class="sc">$</span>crashes_total)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<div>
+<figure class="figure">
+<p><img src="download_crashes_files/figure-html/unnamed-chunk-19-1.png" class="img-fluid figure-img" width="672"></p>
+</figure>
+</div>
+</div>
+</div>
+<p>The variance is 3x bigger than the mean, hence there is overdispersion and we should fit a negative binomial regression.</p>
+</section>
+</section>
+<section id="negative-binomial-regression" class="level1">
+<h1>6. Negative binomial regression</h1>
+<p>On each fishnet grid, we calculate our predictors.</p>
 </section>
 
 </main>
