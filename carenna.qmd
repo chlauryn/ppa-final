@@ -1,0 +1,79 @@
+---
+title: "carenna"
+format: html
+---
+
+```{r}
+library(tidyverse)
+library(sf)
+library(knitr)
+
+```
+
+```{r}
+crashes_games = read.csv("crashes_games.csv")
+licenses = read.csv("PHL_PLCB_geocoded.csv")
+```
+
+```{r}
+crashes_games = crashes_games %>%
+  filter(dec_lat > 39.8, dec_lat < 40.2,
+         dec_long > -75.35, dec_long < -74.9)
+
+licenses = licenses %>%
+  filter(lat > 39.8, lat < 40.2,
+         lon > -75.35, lon < -74.9)
+```
+
+```{r}
+crashes_sf = crashes_games %>%
+  st_as_sf(coords = c("dec_long", "dec_lat"), crs = 4326) %>%
+  st_transform(2272)
+
+licenses_sf = licenses %>%
+  st_as_sf(coords = c("lon", "lat"), crs = 4326) %>%
+  st_transform(2272)
+
+st_bbox(crashes_sf)
+st_bbox(licenses_sf)
+
+```
+
+```{r}
+crash_buffers = st_buffer(crashes_sf, 1000)
+
+crashes_sf = crashes_sf %>%
+  mutate(liquor_1000ft = lengths(st_intersects(crash_buffers, licenses_sf)))
+
+summary(crashes_sf$liquor_1000ft)
+
+```
+
+```{r}
+crashes_sf = crashes_sf %>%
+  mutate(liquor_level = case_when(
+    liquor_1000ft == 0 ~ "None",
+    liquor_1000ft < 5  ~ "Few (1-4)",
+    TRUE               ~ "Many (5+)"
+  ))
+
+summary_liquor = crashes_sf %>%
+  st_drop_geometry() %>%
+  group_by(liquor_level) %>%
+  summarize(
+    n_crashes = n(),
+    avg_licenses = mean(liquor_1000ft)
+  )
+
+kable(summary_liquor,
+      col.names = c("Licenses Nearby", "Number of Crashes", "Average Licenses"),
+      digits = 1)
+
+```
+
+```{r}
+crashes_sf %>%
+  st_drop_geometry() %>%
+  arrange(desc(liquor_1000ft)) %>%
+  head(10)
+```
