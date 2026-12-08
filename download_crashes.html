@@ -1038,8 +1038,8 @@ repos='https://nowosad.github.io/drat/', type='source')`</code></pre>
 <p>They are tailored to conditions that PennDOT can use to predict crash locations in each hexagon (within their Police Service Area)</p>
 <ul>
 <li><code>dist_linc_mi</code>: miles from the hexagon centroid to Lincoln Financial Field</li>
-<li><code>on_visionzero_mi</code>: Whether the hexagon centroid is within 100ft of a Vision Zero route (binary)</li>
-<li><code>liquor_1000ft</code>: Number of liquor licenses within 1000ft of the hexagon centroid (OpenStreetMap) (e.g.&nbsp;hotels, liquor store, pub)</li>
+<li><code>___</code>: Whether the hexagon centroid is within 100ft of a Vision Zero route (binary)</li>
+<li><code>liquor_level</code>: Number of liquor licenses within 1000ft of the hexagon centroid (OpenStreetMap) (e.g.&nbsp;hotels, liquor store, pub)</li>
 <li><code>hour_of_day</code></li>
 <li><code>weather</code></li>
 <li>fixed effects, <code>districts</code></li>
@@ -1077,6 +1077,273 @@ repos='https://nowosad.github.io/drat/', type='source')`</code></pre>
 <section id="negative-binomial-regression" class="level1">
 <h1>6. Negative binomial regression</h1>
 <p>On each fishnet grid, we calculate our predictors.</p>
+<section id="a.-liquor-licenses" class="level2">
+<h2 class="anchored" data-anchor-id="a.-liquor-licenses">6a. Liquor licenses</h2>
+<p>No.&nbsp;of liquor licenses within each 0.5mi hexagon</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb58"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb58-1"><a href="#cb58-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(knitr)</span>
+<span id="cb58-2"><a href="#cb58-2" aria-hidden="true" tabindex="-1"></a>licenses <span class="ot">&lt;-</span> <span class="fu">read.csv</span>(<span class="st">"PHL_PLCB_geocoded.csv"</span>)</span>
+<span id="cb58-3"><a href="#cb58-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb58-4"><a href="#cb58-4" aria-hidden="true" tabindex="-1"></a>licenses_sf <span class="ot">&lt;-</span> licenses <span class="sc">%&gt;%</span></span>
+<span id="cb58-5"><a href="#cb58-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(lat <span class="sc">&gt;</span> <span class="fl">39.8</span>, lat <span class="sc">&lt;</span> <span class="fl">40.2</span>, lon <span class="sc">&gt;</span> <span class="sc">-</span><span class="fl">75.35</span>, lon <span class="sc">&lt;</span> <span class="sc">-</span><span class="fl">74.9</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb58-6"><a href="#cb58-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_as_sf</span>(<span class="at">coords =</span> <span class="fu">c</span>(<span class="st">"lon"</span>, <span class="st">"lat"</span>), <span class="at">crs =</span> <span class="dv">4326</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb58-7"><a href="#cb58-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_transform</span>(<span class="dv">2272</span>)</span>
+<span id="cb58-8"><a href="#cb58-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb58-9"><a href="#cb58-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Liquor licenses inside each 0.5-mile hexagon</span></span>
+<span id="cb58-10"><a href="#cb58-10" aria-hidden="true" tabindex="-1"></a>hex_half <span class="ot">&lt;-</span> hex_half <span class="sc">%&gt;%</span></span>
+<span id="cb58-11"><a href="#cb58-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">liquor_hex   =</span> <span class="fu">lengths</span>(<span class="fu">st_intersects</span>(hex_half, licenses_sf)),</span>
+<span id="cb58-12"><a href="#cb58-12" aria-hidden="true" tabindex="-1"></a>         <span class="at">liquor_level =</span> <span class="fu">case_when</span>(</span>
+<span id="cb58-13"><a href="#cb58-13" aria-hidden="true" tabindex="-1"></a>           liquor_hex <span class="sc">==</span> <span class="dv">0</span> <span class="sc">~</span> <span class="st">"None"</span>,</span>
+<span id="cb58-14"><a href="#cb58-14" aria-hidden="true" tabindex="-1"></a>           liquor_hex <span class="sc">&lt;</span> <span class="dv">5</span>  <span class="sc">~</span> <span class="st">"Few (1-4)"</span>,</span>
+<span id="cb58-15"><a href="#cb58-15" aria-hidden="true" tabindex="-1"></a>           <span class="cn">TRUE</span>            <span class="sc">~</span> <span class="st">"Many (5+)"</span>))</span>
+<span id="cb58-16"><a href="#cb58-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb58-17"><a href="#cb58-17" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(hex_half<span class="sc">$</span>liquor_hex)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>   Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
+  0.000   0.000   1.000   3.204   3.250 142.000 </code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb60"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb60-1"><a href="#cb60-1" aria-hidden="true" tabindex="-1"></a>hex_half<span class="sc">$</span>n_crashes <span class="ot">&lt;-</span> <span class="fu">lengths</span>(<span class="fu">st_intersects</span>(hex_half, crash_pts))</span>
+<span id="cb60-2"><a href="#cb60-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb60-3"><a href="#cb60-3" aria-hidden="true" tabindex="-1"></a>summary_liquor <span class="ot">&lt;-</span> hex_half <span class="sc">%&gt;%</span></span>
+<span id="cb60-4"><a href="#cb60-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_drop_geometry</span>() <span class="sc">%&gt;%</span></span>
+<span id="cb60-5"><a href="#cb60-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(liquor_level) <span class="sc">%&gt;%</span></span>
+<span id="cb60-6"><a href="#cb60-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarize</span>(<span class="at">n_hex        =</span> <span class="fu">n</span>(),</span>
+<span id="cb60-7"><a href="#cb60-7" aria-hidden="true" tabindex="-1"></a>            <span class="at">avg_licenses =</span> <span class="fu">mean</span>(liquor_hex),</span>
+<span id="cb60-8"><a href="#cb60-8" aria-hidden="true" tabindex="-1"></a>            <span class="at">avg_crashes  =</span> <span class="fu">mean</span>(n_crashes))</span>
+<span id="cb60-9"><a href="#cb60-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb60-10"><a href="#cb60-10" aria-hidden="true" tabindex="-1"></a><span class="fu">kable</span>(summary_liquor,</span>
+<span id="cb60-11"><a href="#cb60-11" aria-hidden="true" tabindex="-1"></a>      <span class="at">col.names =</span> <span class="fu">c</span>(<span class="st">"Licenses in Hexagon"</span>, <span class="st">"Number of Hexagons"</span>,</span>
+<span id="cb60-12"><a href="#cb60-12" aria-hidden="true" tabindex="-1"></a>                    <span class="st">"Average Licenses"</span>, <span class="st">"Average Crashes per Hexagon"</span>),</span>
+<span id="cb60-13"><a href="#cb60-13" aria-hidden="true" tabindex="-1"></a>      <span class="at">digits =</span> <span class="dv">1</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output-display">
+<table class="caption-top table table-sm table-striped small">
+<colgroup>
+<col style="width: 23%">
+<col style="width: 22%">
+<col style="width: 20%">
+<col style="width: 33%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Licenses in Hexagon</th>
+<th style="text-align: right;">Number of Hexagons</th>
+<th style="text-align: right;">Average Licenses</th>
+<th style="text-align: right;">Average Crashes per Hexagon</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Few (1-4)</td>
+<td style="text-align: right;">280</td>
+<td style="text-align: right;">2.1</td>
+<td style="text-align: right;">12.5</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Many (5+)</td>
+<td style="text-align: right;">145</td>
+<td style="text-align: right;">12.6</td>
+<td style="text-align: right;">22.2</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">None</td>
+<td style="text-align: right;">331</td>
+<td style="text-align: right;">0.0</td>
+<td style="text-align: right;">4.0</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb61"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb61-1"><a href="#cb61-1" aria-hidden="true" tabindex="-1"></a>hex_half <span class="sc">%&gt;%</span></span>
+<span id="cb61-2"><a href="#cb61-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_drop_geometry</span>() <span class="sc">%&gt;%</span></span>
+<span id="cb61-3"><a href="#cb61-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">arrange</span>(<span class="fu">desc</span>(liquor_hex)) <span class="sc">%&gt;%</span></span>
+<span id="cb61-4"><a href="#cb61-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">head</span>(<span class="dv">10</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>   hex_id liquor_hex liquor_level n_crashes
+1     339        142    Many (5+)        47
+2     323         84    Many (5+)        35
+3     355         65    Many (5+)        42
+4     306         61    Many (5+)        22
+5     401         61    Many (5+)        37
+6     385         48    Many (5+)        15
+7     432         47    Many (5+)        19
+8     417         40    Many (5+)        35
+9     290         36    Many (5+)        35
+10    223         35    Many (5+)        27</code></pre>
+</div>
+</div>
+</section>
+<section id="b.-near-vision-zero-network" class="level2">
+<h2 class="anchored" data-anchor-id="b.-near-vision-zero-network">6b. Near Vision Zero network</h2>
+<p>A binary output is produced whether the hexagon centroid is within a 100ft to a vision zero network (high injury network), which indicates how risky of an area it is to a crash.</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb63"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb63-1"><a href="#cb63-1" aria-hidden="true" tabindex="-1"></a>hin_2017 <span class="ot">&lt;-</span> <span class="fu">st_read</span>(<span class="st">"vision-zero/high_injury_network_2017.shp"</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb63-2"><a href="#cb63-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_transform</span>(<span class="dv">2272</span>) <span class="sc">%&gt;%</span> <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">st_is_empty</span>(geometry))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Reading layer `high_injury_network_2017' from data source 
+  `C:\Github\ppa-final\vision-zero\high_injury_network_2017.shp' 
+  using driver `ESRI Shapefile'
+Simple feature collection with 229 features and 2 fields
+Geometry type: LINESTRING
+Dimension:     XY
+Bounding box:  xmin: -75.2753 ymin: 39.8839 xmax: -74.95876 ymax: 40.13436
+Geodetic CRS:  WGS 84</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb65"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb65-1"><a href="#cb65-1" aria-hidden="true" tabindex="-1"></a>hin_2020 <span class="ot">&lt;-</span> <span class="fu">st_read</span>(<span class="st">"vision-zero/high_injury_network_2020.shp"</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb65-2"><a href="#cb65-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_transform</span>(<span class="dv">2272</span>) <span class="sc">%&gt;%</span> <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">st_is_empty</span>(geometry))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Reading layer `high_injury_network_2020' from data source 
+  `C:\Github\ppa-final\vision-zero\high_injury_network_2020.shp' 
+  using driver `ESRI Shapefile'
+Simple feature collection with 241 features and 3 fields
+Geometry type: LINESTRING
+Dimension:     XY
+Bounding box:  xmin: -75.2803 ymin: 39.8816 xmax: -74.95876 ymax: 40.13436
+Geodetic CRS:  WGS 84</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb67"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb67-1"><a href="#cb67-1" aria-hidden="true" tabindex="-1"></a>hex_cent <span class="ot">&lt;-</span> <span class="fu">st_centroid</span>(hex_half)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: st_centroid assumes attributes are constant over geometries</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb69"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb69-1"><a href="#cb69-1" aria-hidden="true" tabindex="-1"></a><span class="co"># HIN length (ft) inside each hexagon</span></span>
+<span id="cb69-2"><a href="#cb69-2" aria-hidden="true" tabindex="-1"></a>hin_len <span class="ot">&lt;-</span> <span class="cf">function</span>(hex, hin) {</span>
+<span id="cb69-3"><a href="#cb69-3" aria-hidden="true" tabindex="-1"></a>  inter <span class="ot">&lt;-</span> <span class="fu">st_intersection</span>(<span class="fu">select</span>(hex, hex_id), <span class="fu">st_union</span>(hin))</span>
+<span id="cb69-4"><a href="#cb69-4" aria-hidden="true" tabindex="-1"></a>  inter<span class="sc">$</span>len <span class="ot">&lt;-</span> <span class="fu">as.numeric</span>(<span class="fu">st_length</span>(inter))</span>
+<span id="cb69-5"><a href="#cb69-5" aria-hidden="true" tabindex="-1"></a>  inter <span class="sc">%&gt;%</span></span>
+<span id="cb69-6"><a href="#cb69-6" aria-hidden="true" tabindex="-1"></a>    <span class="fu">st_drop_geometry</span>() <span class="sc">%&gt;%</span></span>
+<span id="cb69-7"><a href="#cb69-7" aria-hidden="true" tabindex="-1"></a>    <span class="fu">group_by</span>(hex_id) <span class="sc">%&gt;%</span> <span class="fu">summarise</span>(<span class="at">len =</span> <span class="fu">sum</span>(len))</span>
+<span id="cb69-8"><a href="#cb69-8" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb69-9"><a href="#cb69-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb69-10"><a href="#cb69-10" aria-hidden="true" tabindex="-1"></a>hex_half <span class="ot">&lt;-</span> hex_half <span class="sc">%&gt;%</span></span>
+<span id="cb69-11"><a href="#cb69-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(<span class="fu">rename</span>(<span class="fu">hin_len</span>(hex_half, hin_2017), <span class="at">hin2017_ft =</span> len), <span class="at">by =</span> <span class="st">"hex_id"</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb69-12"><a href="#cb69-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(<span class="fu">rename</span>(<span class="fu">hin_len</span>(hex_half, hin_2020), <span class="at">hin2020_ft =</span> len), <span class="at">by =</span> <span class="st">"hex_id"</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb69-13"><a href="#cb69-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb69-14"><a href="#cb69-14" aria-hidden="true" tabindex="-1"></a>    <span class="at">hin2017_ft   =</span> <span class="fu">coalesce</span>(hin2017_ft, <span class="dv">0</span>),</span>
+<span id="cb69-15"><a href="#cb69-15" aria-hidden="true" tabindex="-1"></a>    <span class="at">hin2020_ft   =</span> <span class="fu">coalesce</span>(hin2020_ft, <span class="dv">0</span>),</span>
+<span id="cb69-16"><a href="#cb69-16" aria-hidden="true" tabindex="-1"></a>    <span class="at">on_hin2017   =</span> <span class="fu">if_else</span>(hin2017_ft <span class="sc">&gt;</span> <span class="dv">0</span>, <span class="st">"Yes"</span>, <span class="st">"No"</span>),</span>
+<span id="cb69-17"><a href="#cb69-17" aria-hidden="true" tabindex="-1"></a>    <span class="at">on_hin2020   =</span> <span class="fu">if_else</span>(hin2020_ft <span class="sc">&gt;</span> <span class="dv">0</span>, <span class="st">"Yes"</span>, <span class="st">"No"</span>),</span>
+<span id="cb69-18"><a href="#cb69-18" aria-hidden="true" tabindex="-1"></a>    <span class="at">dist_hin2020_ft =</span> <span class="fu">as.numeric</span>(<span class="fu">st_distance</span>(hex_cent,</span>
+<span id="cb69-19"><a href="#cb69-19" aria-hidden="true" tabindex="-1"></a>                                             hin_2020[<span class="fu">st_nearest_feature</span>(hex_cent, hin_2020), ],</span>
+<span id="cb69-20"><a href="#cb69-20" aria-hidden="true" tabindex="-1"></a>                                             <span class="at">by_element =</span> <span class="cn">TRUE</span>)))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: attribute variables are assumed to be spatially constant throughout
+all geometries</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: attribute variables are assumed to be spatially constant throughout
+all geometries</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb72"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb72-1"><a href="#cb72-1" aria-hidden="true" tabindex="-1"></a><span class="fu">table</span>(hex_half<span class="sc">$</span>on_hin2020)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+ No Yes 
+311 445 </code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb74"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb74-1"><a href="#cb74-1" aria-hidden="true" tabindex="-1"></a>hex_half <span class="sc">%&gt;%</span></span>
+<span id="cb74-2"><a href="#cb74-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_drop_geometry</span>() <span class="sc">%&gt;%</span></span>
+<span id="cb74-3"><a href="#cb74-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(on_hin2020) <span class="sc">%&gt;%</span></span>
+<span id="cb74-4"><a href="#cb74-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">n_hex =</span> <span class="fu">n</span>(), <span class="at">avg_crashes =</span> <span class="fu">mean</span>(n_crashes), <span class="at">avg_hin_ft =</span> <span class="fu">mean</span>(hin2020_ft))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 2 × 4
+  on_hin2020 n_hex avg_crashes avg_hin_ft
+  &lt;chr&gt;      &lt;int&gt;       &lt;dbl&gt;      &lt;dbl&gt;
+1 No           311        3.18         0 
+2 Yes          445       15.9       3520.</code></pre>
+</div>
+</div>
+<p>Each row is one hexagon with a specific condition. the same hexagon might appear with different conditions e.g.&nbsp;time of day<br>
+</p>
+</section>
+<section id="c.-others" class="level2">
+<h2 class="anchored" data-anchor-id="c.-others">6c. Others</h2>
+<p>columns for</p>
+<ul>
+<li><p>hour of day (THIS IS REMOVED BECAUSE A QUARTER OF RECORDS HAD NA. VALUES)</p></li>
+<li><p>districts</p></li>
+<li><p>weather</p></li>
+<li><p>dist_linc_mi</p></li>
+</ul>
+<p>and also filter to just game days</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb76"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb76-1"><a href="#cb76-1" aria-hidden="true" tabindex="-1"></a><span class="co"># planning district for each hexagon (nearest district to its centroid)</span></span>
+<span id="cb76-2"><a href="#cb76-2" aria-hidden="true" tabindex="-1"></a>districts <span class="ot">&lt;-</span> <span class="fu">st_read</span>(</span>
+<span id="cb76-3"><a href="#cb76-3" aria-hidden="true" tabindex="-1"></a>  <span class="st">"https://services.arcgis.com/fLeGjb7u4uXqeF9q/arcgis/rest/services/Planning_Districts/FeatureServer/0/query?outFields=*&amp;where=1%3D1&amp;f=geojson"</span>,</span>
+<span id="cb76-4"><a href="#cb76-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">quiet =</span> <span class="cn">TRUE</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb76-5"><a href="#cb76-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_transform</span>(<span class="dv">2272</span>)</span>
+<span id="cb76-6"><a href="#cb76-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb76-7"><a href="#cb76-7" aria-hidden="true" tabindex="-1"></a>hex_cent <span class="ot">&lt;-</span> <span class="fu">st_centroid</span>(hex_half)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: st_centroid assumes attributes are constant over geometries</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb78"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb78-1"><a href="#cb78-1" aria-hidden="true" tabindex="-1"></a>linc <span class="ot">&lt;-</span> <span class="fu">st_sfc</span>(<span class="fu">st_point</span>(<span class="fu">c</span>(<span class="sc">-</span><span class="fl">75.1675</span>, <span class="fl">39.9008</span>)), <span class="at">crs =</span> <span class="dv">4326</span>) <span class="sc">%&gt;%</span> <span class="fu">st_transform</span>(<span class="dv">2272</span>)</span>
+<span id="cb78-2"><a href="#cb78-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb78-3"><a href="#cb78-3" aria-hidden="true" tabindex="-1"></a>hex_attr <span class="ot">&lt;-</span> hex_cent <span class="sc">%&gt;%</span></span>
+<span id="cb78-4"><a href="#cb78-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">district     =</span> districts<span class="sc">$</span>dist_name[<span class="fu">st_nearest_feature</span>(., districts)],</span>
+<span id="cb78-5"><a href="#cb78-5" aria-hidden="true" tabindex="-1"></a>         <span class="at">dist_linc_mi =</span> <span class="fu">as.numeric</span>(<span class="fu">st_distance</span>(., linc)) <span class="sc">/</span> <span class="dv">5280</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb78-6"><a href="#cb78-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_drop_geometry</span>() <span class="sc">%&gt;%</span></span>
+<span id="cb78-7"><a href="#cb78-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(hex_id, district, dist_linc_mi)</span>
+<span id="cb78-8"><a href="#cb78-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb78-9"><a href="#cb78-9" aria-hidden="true" tabindex="-1"></a><span class="co"># weather per game group (game-day temperature and wind from the schedule)</span></span>
+<span id="cb78-10"><a href="#cb78-10" aria-hidden="true" tabindex="-1"></a>game_weather <span class="ot">&lt;-</span> calendar <span class="sc">%&gt;%</span></span>
+<span id="cb78-11"><a href="#cb78-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(is_game, day_of_week <span class="sc">==</span> <span class="dv">1</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb78-12"><a href="#cb78-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(crash_year, crash_month) <span class="sc">%&gt;%</span></span>
+<span id="cb78-13"><a href="#cb78-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">mean_temp =</span> <span class="fu">mean</span>(temp_f,   <span class="at">na.rm =</span> <span class="cn">TRUE</span>),</span>
+<span id="cb78-14"><a href="#cb78-14" aria-hidden="true" tabindex="-1"></a>            <span class="at">mean_wind =</span> <span class="fu">mean</span>(wind_mph, <span class="at">na.rm =</span> <span class="cn">TRUE</span>), <span class="at">.groups =</span> <span class="st">"drop"</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb78-15"><a href="#cb78-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="fu">across</span>(<span class="fu">c</span>(mean_temp, mean_wind), <span class="sc">~</span> <span class="fu">if_else</span>(<span class="fu">is.nan</span>(.x), <span class="cn">NA_real_</span>, .x)))</span>
+<span id="cb78-16"><a href="#cb78-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb78-17"><a href="#cb78-17" aria-hidden="true" tabindex="-1"></a><span class="co"># certain game Sunday groups</span></span>
+<span id="cb78-18"><a href="#cb78-18" aria-hidden="true" tabindex="-1"></a>game_groups <span class="ot">&lt;-</span> cell_factors <span class="sc">%&gt;%</span></span>
+<span id="cb78-19"><a href="#cb78-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(day_of_week <span class="sc">==</span> <span class="dv">1</span>, crash_year <span class="sc">&gt;=</span> <span class="dv">2011</span>, eagles_game_day <span class="sc">==</span> <span class="dv">1</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb78-20"><a href="#cb78-20" aria-hidden="true" tabindex="-1"></a>  <span class="fu">select</span>(crash_year, crash_month, n_dates) <span class="sc">%&gt;%</span></span>
+<span id="cb78-21"><a href="#cb78-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(game_weather, <span class="at">by =</span> <span class="fu">c</span>(<span class="st">"crash_year"</span>, <span class="st">"crash_month"</span>))</span>
+<span id="cb78-22"><a href="#cb78-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb78-23"><a href="#cb78-23" aria-hidden="true" tabindex="-1"></a><span class="co"># game-day crashes per hexagon x group</span></span>
+<span id="cb78-24"><a href="#cb78-24" aria-hidden="true" tabindex="-1"></a>game_crashes <span class="ot">&lt;-</span> crashes_games <span class="sc">%&gt;%</span></span>
+<span id="cb78-25"><a href="#cb78-25" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(day_of_week <span class="sc">==</span> <span class="dv">1</span>, eagles_game_day <span class="sc">==</span> <span class="dv">1</span>, crash_year <span class="sc">&gt;=</span> <span class="dv">2011</span>,</span>
+<span id="cb78-26"><a href="#cb78-26" aria-hidden="true" tabindex="-1"></a>         <span class="fu">between</span>(dec_lat, <span class="fl">39.86</span>, <span class="fl">40.14</span>), <span class="fu">between</span>(dec_long, <span class="sc">-</span><span class="fl">75.29</span>, <span class="sc">-</span><span class="fl">74.95</span>)) <span class="sc">%&gt;%</span></span>
+<span id="cb78-27"><a href="#cb78-27" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_as_sf</span>(<span class="at">coords =</span> <span class="fu">c</span>(<span class="st">"dec_long"</span>, <span class="st">"dec_lat"</span>), <span class="at">crs =</span> <span class="dv">4326</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb78-28"><a href="#cb78-28" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_transform</span>(<span class="dv">2272</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb78-29"><a href="#cb78-29" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_join</span>(<span class="fu">select</span>(hex_half, hex_id)) <span class="sc">%&gt;%</span></span>
+<span id="cb78-30"><a href="#cb78-30" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_drop_geometry</span>() <span class="sc">%&gt;%</span></span>
+<span id="cb78-31"><a href="#cb78-31" aria-hidden="true" tabindex="-1"></a>  <span class="fu">count</span>(hex_id, crash_year, crash_month, <span class="at">name =</span> <span class="st">"crashes"</span>)</span>
+<span id="cb78-32"><a href="#cb78-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb78-33"><a href="#cb78-33" aria-hidden="true" tabindex="-1"></a><span class="co"># full panel, zeros included</span></span>
+<span id="cb78-34"><a href="#cb78-34" aria-hidden="true" tabindex="-1"></a>game_panel <span class="ot">&lt;-</span> <span class="fu">expand_grid</span>(<span class="at">hex_id =</span> hex_half<span class="sc">$</span>hex_id, game_groups) <span class="sc">%&gt;%</span></span>
+<span id="cb78-35"><a href="#cb78-35" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(game_crashes, <span class="at">by =</span> <span class="fu">c</span>(<span class="st">"hex_id"</span>, <span class="st">"crash_year"</span>, <span class="st">"crash_month"</span>)) <span class="sc">%&gt;%</span></span>
+<span id="cb78-36"><a href="#cb78-36" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">crashes =</span> <span class="fu">coalesce</span>(crashes, <span class="dv">0</span>L)) <span class="sc">%&gt;%</span></span>
+<span id="cb78-37"><a href="#cb78-37" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(hex_attr, <span class="at">by =</span> <span class="st">"hex_id"</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb78-38"><a href="#cb78-38" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(<span class="fu">st_drop_geometry</span>(<span class="fu">select</span>(hex_half, hex_id, liquor_hex, hin2020_ft)), <span class="at">by =</span> <span class="st">"hex_id"</span>)</span>
+<span id="cb78-39"><a href="#cb78-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb78-40"><a href="#cb78-40" aria-hidden="true" tabindex="-1"></a><span class="fu">glimpse</span>(game_panel)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Rows: 5,292
+Columns: 11
+$ hex_id       &lt;int&gt; 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, …
+$ crash_year   &lt;dbl&gt; 2013, 2013, 2019, 2020, 2021, 2023, 2024, 2013, 2013, 201…
+$ crash_month  &lt;dbl&gt; 10, 12, 10, 12, 11, 10, 12, 10, 12, 10, 12, 11, 10, 12, 1…
+$ n_dates      &lt;int&gt; 4, 5, 4, 4, 4, 5, 5, 4, 5, 4, 4, 4, 5, 5, 4, 5, 4, 4, 4, …
+$ mean_temp    &lt;dbl&gt; 66.00, 45.00, 61.00, 45.50, 50.25, 61.00, 45.40, 66.00, 4…
+$ mean_wind    &lt;dbl&gt; 8.75000, 7.00000, 16.50000, 9.50000, 9.50000, 10.66667, 9…
+$ crashes      &lt;int&gt; 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, …
+$ district     &lt;chr&gt; "West Park", "West Park", "West Park", "West Park", "West…
+$ dist_linc_mi &lt;dbl&gt; 8.085130, 8.085130, 8.085130, 8.085130, 8.085130, 8.08513…
+$ liquor_hex   &lt;int&gt; 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, …
+$ hin2020_ft   &lt;dbl&gt; 13.68294, 13.68294, 13.68294, 13.68294, 13.68294, 13.6829…</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb80"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb80-1"><a href="#cb80-1" aria-hidden="true" tabindex="-1"></a><span class="fu">nrow</span>(game_panel)           <span class="co"># should be 756 x 7 = 5,292</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 5292</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb82"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb82-1"><a href="#cb82-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sum</span>(game_panel<span class="sc">$</span>crashes)    <span class="co"># should be 687</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 687</code></pre>
+</div>
+</div>
+</section>
+<section id="d.-game-related-predictors" class="level2">
+<h2 class="anchored" data-anchor-id="d.-game-related-predictors">6d. Game-related predictors</h2>
+<p>We will do game_outcomes and game_status, but there is a large number of crashes that do not have the time of crash which will remove a third of our observations.</p>
+<p>We cannot do attendance because 4 out of 7 years does not have the data, and COVID has an effect on some of the years</p>
+</section>
 </section>
 
 </main>

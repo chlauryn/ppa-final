@@ -760,8 +760,8 @@ ggsave("lisa_clusters_map.png", width = 8, height = 8, dpi = 300)
 They are tailored to conditions that PennDOT can use to predict crash locations in each hexagon (within their Police Service Area)
 
 - `dist_linc_mi`: miles from the hexagon centroid to Lincoln Financial Field
-- `on_visionzero_mi`: Whether the hexagon centroid is within 100ft of a Vision Zero route (binary)
-- `liquor_1000ft`: Number of liquor licenses within 1000ft of the hexagon centroid (OpenStreetMap) (e.g. hotels, liquor store, pub)
+- `___`: Whether the hexagon centroid is within 100ft of a Vision Zero route (binary)
+- `liquor_level`: Number of liquor licenses within 1000ft of the hexagon centroid (OpenStreetMap) (e.g. hotels, liquor store, pub)
 - `hour_of_day`
 - `weather`
 - fixed effects, `districts`
@@ -785,3 +785,161 @@ The variance is 3x bigger than the mean, hence there is overdispersion and we sh
 # 6. Negative binomial regression
 
 On each fishnet grid, we calculate our predictors.
+
+## 6a. Liquor licenses
+
+No. of liquor licenses within each 0.5mi hexagon
+
+```{r}
+library(knitr)
+licenses <- read.csv("PHL_PLCB_geocoded.csv")
+
+licenses_sf <- licenses %>%
+  filter(lat > 39.8, lat < 40.2, lon > -75.35, lon < -74.9) %>%
+  st_as_sf(coords = c("lon", "lat"), crs = 4326) %>%
+  st_transform(2272)
+
+# Liquor licenses inside each 0.5-mile hexagon
+hex_half <- hex_half %>%
+  mutate(liquor_hex   = lengths(st_intersects(hex_half, licenses_sf)),
+         liquor_level = case_when(
+           liquor_hex == 0 ~ "None",
+           liquor_hex < 5  ~ "Few (1-4)",
+           TRUE            ~ "Many (5+)"))
+
+summary(hex_half$liquor_hex)
+
+hex_half$n_crashes <- lengths(st_intersects(hex_half, crash_pts))
+
+summary_liquor <- hex_half %>%
+  st_drop_geometry() %>%
+  group_by(liquor_level) %>%
+  summarize(n_hex        = n(),
+            avg_licenses = mean(liquor_hex),
+            avg_crashes  = mean(n_crashes))
+
+kable(summary_liquor,
+      col.names = c("Licenses in Hexagon", "Number of Hexagons",
+                    "Average Licenses", "Average Crashes per Hexagon"),
+      digits = 1)
+
+hex_half %>%
+  st_drop_geometry() %>%
+  arrange(desc(liquor_hex)) %>%
+  head(10)
+```
+
+## 6b. Near Vision Zero network
+
+A binary output is produced whether the hexagon centroid is within a 100ft to a vision zero network (high injury network), which indicates how risky of an area it is to a crash.
+
+```{r}
+hin_2017 <- st_read("vision-zero/high_injury_network_2017.shp") %>%
+  st_transform(2272) %>% filter(!st_is_empty(geometry))
+hin_2020 <- st_read("vision-zero/high_injury_network_2020.shp") %>%
+  st_transform(2272) %>% filter(!st_is_empty(geometry))
+
+hex_cent <- st_centroid(hex_half)
+
+# HIN length (ft) inside each hexagon
+hin_len <- function(hex, hin) {
+  inter <- st_intersection(select(hex, hex_id), st_union(hin))
+  inter$len <- as.numeric(st_length(inter))
+  inter %>%
+    st_drop_geometry() %>%
+    group_by(hex_id) %>% summarise(len = sum(len))
+}
+
+hex_half <- hex_half %>%
+  left_join(rename(hin_len(hex_half, hin_2017), hin2017_ft = len), by = "hex_id") %>%
+  left_join(rename(hin_len(hex_half, hin_2020), hin2020_ft = len), by = "hex_id") %>%
+  mutate(
+    hin2017_ft   = coalesce(hin2017_ft, 0),
+    hin2020_ft   = coalesce(hin2020_ft, 0),
+    on_hin2017   = if_else(hin2017_ft > 0, "Yes", "No"),
+    on_hin2020   = if_else(hin2020_ft > 0, "Yes", "No"),
+    dist_hin2020_ft = as.numeric(st_distance(hex_cent,
+                                             hin_2020[st_nearest_feature(hex_cent, hin_2020), ],
+                                             by_element = TRUE)))
+
+table(hex_half$on_hin2020)
+
+hex_half %>%
+  st_drop_geometry() %>%
+  group_by(on_hin2020) %>%
+  summarise(n_hex = n(), avg_crashes = mean(n_crashes), avg_hin_ft = mean(hin2020_ft))
+```
+
+Each row is one hexagon with a specific condition. the same hexagon might appear with different conditions e.g. time of day\
+
+## 6c. Others
+
+columns for
+
+- hour of day (THIS IS REMOVED BECAUSE A QUARTER OF RECORDS HAD NA. VALUES)
+
+- districts
+
+- weather
+
+- dist_linc_mi
+
+and also filter to just game days
+
+```{r}
+# planning district for each hexagon (nearest district to its centroid)
+districts <- st_read(
+  "https://services.arcgis.com/fLeGjb7u4uXqeF9q/arcgis/rest/services/Planning_Districts/FeatureServer/0/query?outFields=*&where=1%3D1&f=geojson",
+  quiet = TRUE) %>%
+  st_transform(2272)
+
+hex_cent <- st_centroid(hex_half)
+linc <- st_sfc(st_point(c(-75.1675, 39.9008)), crs = 4326) %>% st_transform(2272)
+
+hex_attr <- hex_cent %>%
+  mutate(district     = districts$dist_name[st_nearest_feature(., districts)],
+         dist_linc_mi = as.numeric(st_distance(., linc)) / 5280) %>%
+  st_drop_geometry() %>%
+  select(hex_id, district, dist_linc_mi)
+
+# weather per game group (game-day temperature and wind from the schedule)
+game_weather <- calendar %>%
+  filter(is_game, day_of_week == 1) %>%
+  group_by(crash_year, crash_month) %>%
+  summarise(mean_temp = mean(temp_f,   na.rm = TRUE),
+            mean_wind = mean(wind_mph, na.rm = TRUE), .groups = "drop") %>%
+  mutate(across(c(mean_temp, mean_wind), ~ if_else(is.nan(.x), NA_real_, .x)))
+
+# certain game Sunday groups
+game_groups <- cell_factors %>%
+  filter(day_of_week == 1, crash_year >= 2011, eagles_game_day == 1) %>%
+  select(crash_year, crash_month, n_dates) %>%
+  left_join(game_weather, by = c("crash_year", "crash_month"))
+
+# game-day crashes per hexagon x group
+game_crashes <- crashes_games %>%
+  filter(day_of_week == 1, eagles_game_day == 1, crash_year >= 2011,
+         between(dec_lat, 39.86, 40.14), between(dec_long, -75.29, -74.95)) %>%
+  st_as_sf(coords = c("dec_long", "dec_lat"), crs = 4326) %>%
+  st_transform(2272) %>%
+  st_join(select(hex_half, hex_id)) %>%
+  st_drop_geometry() %>%
+  count(hex_id, crash_year, crash_month, name = "crashes")
+
+# full panel, zeros included
+game_panel <- expand_grid(hex_id = hex_half$hex_id, game_groups) %>%
+  left_join(game_crashes, by = c("hex_id", "crash_year", "crash_month")) %>%
+  mutate(crashes = coalesce(crashes, 0L)) %>%
+  left_join(hex_attr, by = "hex_id") %>%
+  left_join(st_drop_geometry(select(hex_half, hex_id, liquor_hex, hin2020_ft)), by = "hex_id")
+
+glimpse(game_panel)
+nrow(game_panel)           # should be 756 x 7 = 5,292
+sum(game_panel$crashes)    # should be 687
+```
+
+## 6d. Game-related predictors
+
+We will do game_outcomes and game_status, but there is a large number of crashes that do not have the time of crash which will remove a third of our observations.
+
+We cannot do attendance because 4 out of 7 years does not have the data, and COVID has an effect on some of the years
