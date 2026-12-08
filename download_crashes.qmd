@@ -978,13 +978,6 @@ sum(game_panel_tp$crashes)   # 338 (crashes with a known hour)
 
 ```{r}
 # save
-# hexagon panel with geometry
-game_panel_tp_sf <- hex_half %>%
-  dplyr::select(hex_id) %>%
-  left_join(game_panel_tp, by = "hex_id") %>%
-  st_transform(4326)
-
-st_write(game_panel_tp_sf, "game_panel_timeperiod.geojson", delete_dsn = TRUE)
 
 # hexagons alone with their place predictors (smaller, handy for mapping)
 hex_half %>%
@@ -1020,4 +1013,15 @@ m_nb <- glm.nb(crashes ~ time_period + district + dist_linc_mi + mean_temp +
 
 summary(m_nb)
 broom::tidy(m_nb, exponentiate = TRUE, conf.int = TRUE)
+```
+
+```{r}
+# save
+# hexagon panel with geometry
+game_panel_tp_sf <- hex_half %>%
+  dplyr::select(hex_id) %>%
+  left_join(game_panel_tp, by = "hex_id") %>%
+  st_transform(4326)
+
+st_write(game_panel_tp_sf, "game_panel_timeperiod.geojson", delete_dsn = TRUE)
 ```
