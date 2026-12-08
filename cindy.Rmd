@@ -26,15 +26,6 @@ crashes_games <- read_csv("crashes_games.csv")
 # 2 - during (kick-off + 3 hours)
 # 3 - after (after kick-off + 3 hours)
 
-philly_tracts %>%
-  mutate(reliability = case_when(
-    y_cv < 12  ~ "High",
-    y_cv <= 40 ~ "Moderate",
-    TRUE       ~ "Low"
-  )) %>%
-  st_drop_geometry() %>%
-  count(reliability)
-
 crashes_games <- crashes_games %>%
   mutate(time_period = case_when(
     is.na(game_dates) ~ -1,  # not on a game day
