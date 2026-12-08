@@ -1,0 +1,101 @@
+---
+title: "download_crashes"
+format: html
+---
+
+# Setting up environment
+
+```{r}
+library(sf); library(dplyr); library(purrr); library(jsonlite); library(tidyverse)
+```
+
+# Use Carto SQL and ArcGIS API to retrieve crash data
+
+Crash data is extracted for all the available years below and rows are binded together:
+
+- 2020-2024
+
+- 2018-2022
+
+- 2007-2017
+
+The overlapping years were removed.
+
+```{r}
+# # Carto for 2007-2017
+# carto_get <- function(sql) {
+#   read_csv(paste0("https://phl.carto.com/api/v2/sql?format=csv&q=", URLencode(sql)),
+#            show_col_types = FALSE)
+# }
+# 
+# c07 <- carto_get("
+#   SELECT crn, crash_year, crash_month, day_of_week, hour_of_day, time_of_day,
+#          dec_lat, dec_long, district, max_severity_level, fatal_count, tot_inj_count,
+#          person_count, vehicle_count, ped_count, bicycle_count,
+#          illumination, weather, road_condition, collision_type
+#   FROM crash_data_collision_crash_2007_2017
+#   WHERE crash_year BETWEEN 2007 AND 2017") %>%
+#   rename(weather1 = weather)
+# 
+# # Define ArcGIS helper
+# arc_get <- function(service, fields, where = "1=1", page = 2000) {
+#   q <- paste0("https://services.arcgis.com/fLeGjb7u4uXqeF9q/arcgis/rest/services/",
+#               service, "/FeatureServer/0/query")
+#   w <- URLencode(where, reserved = TRUE)
+#   n <- fromJSON(paste0(q, "?where=", w, "&returnCountOnly=true&f=json"))$count
+#   map_dfr(seq(0, n - 1, by = page), function(off) {
+#     fromJSON(paste0(q, "?where=", w, "&outFields=", paste(fields, collapse = ","),
+#                     "&resultOffset=", off, "&resultRecordCount=", page,
+#                     "&returnGeometry=false&f=json"))$features$attributes
+#   })
+# }
+# 
+# # 2018-2019 from 2018-2022 file
+# c18 <- arc_get("collision_crash_2018_2022",
+#                c("crn","crash_year","crash_mont","day_of_wee","hour_of_da","time_of_da",
+#                  "dec_lat","dec_long","district","max_severi","fatal_coun","tot_inj_co",
+#                  "person_cou","vehicle_co","ped_count","bicycle_co",
+#                  "illuminati","weather1","road_condi","collision_",
+#                  "alcohol_re","pedestrian","bicycle","fatal_or_s"),
+#                where = "crash_year IN (2018, 2019)") %>%
+#   rename(crash_month = crash_mont, day_of_week = day_of_wee, hour_of_day = hour_of_da,
+#          time_of_day = time_of_da, max_severity_level = max_severi,
+#          fatal_count = fatal_coun, tot_inj_count = tot_inj_co, person_count = person_cou,
+#          vehicle_count = vehicle_co, bicycle_count = bicycle_co, illumination = illuminati,
+#          road_condition = road_condi, collision_type = collision_,
+#          alcohol_related = alcohol_re, fatal_or_susp_serious_inj = fatal_or_s)
+# 
+# # 2020-2024
+# c20 <- arc_get("collision_crash_2020_2024",
+#                c("crn","crash_year","crash_month","day_of_week","hour_of_day","time_of_day",
+#                  "dec_latitude","dec_longitude","district","max_severity_level","fatal_count",
+#                  "tot_inj_count","person_count","vehicle_count","ped_count","bicycle_count",
+#                  "illumination","weather1","road_condition","collision_type",
+#                  "alcohol_related","pedestrian","bicycle","fatal_or_susp_serious_inj")) %>%
+#   rename(dec_lat = dec_latitude, dec_long = dec_longitude)
+# 
+# # bind, clean
+# crashes <- bind_rows(
+#   mutate(c07, across(everything(), as.character)),
+#   mutate(c18, across(everything(), as.character)),
+#   mutate(c20, across(everything(), as.character))) %>%
+#   type_convert() %>%
+#   distinct(crn, .keep_all = TRUE) %>%
+#   filter(!is.na(dec_lat), !is.na(dec_long)) %>%
+#   st_as_sf(coords = c("dec_long", "dec_lat"), crs = 4326, remove = FALSE)
+# 
+# count(st_drop_geometry(crashes), crash_year)   # check each year is there once
+```
+
+```{r}
+# # save as csv
+# crashes |> 
+#   st_drop_geometry() |>               # lat/long are already kept as columns
+#   write_csv("philly_crashes_2007_2024.csv")
+```
+
+# Re-open csv and inspect
+
+```{r}
+crashes <- read_csv("philly_crashes_2007_2024.csv")
+```
