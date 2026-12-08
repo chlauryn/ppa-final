@@ -1,0 +1,145 @@
+---
+title: "carenna"
+format: html
+---
+
+```{r}
+library(tidyverse)
+library(sf)
+library(knitr)
+
+```
+
+```{r}
+crashes_games = read.csv("crashes_games.csv")
+licenses = read.csv("PHL_PLCB_geocoded.csv")
+```
+
+```{r}
+crashes_games = crashes_games %>%
+  filter(dec_lat > 39.8, dec_lat < 40.2,
+         dec_long > -75.35, dec_long < -74.9)
+
+licenses = licenses %>%
+  filter(lat > 39.8, lat < 40.2,
+         lon > -75.35, lon < -74.9)
+```
+
+```{r}
+crashes_sf = crashes_games %>%
+  st_as_sf(coords = c("dec_long", "dec_lat"), crs = 4326) %>%
+  st_transform(2272)
+
+licenses_sf = licenses %>%
+  st_as_sf(coords = c("lon", "lat"), crs = 4326) %>%
+  st_transform(2272)
+
+st_bbox(crashes_sf)
+st_bbox(licenses_sf)
+
+```
+
+```{r}
+crash_buffers = st_buffer(crashes_sf, 1000)
+
+crashes_sf = crashes_sf %>%
+  mutate(liquor_1000ft = lengths(st_intersects(crash_buffers, licenses_sf)))
+
+summary(crashes_sf$liquor_1000ft)
+
+```
+
+```{r}
+crashes_sf = crashes_sf %>%
+  mutate(liquor_level = case_when(
+    liquor_1000ft == 0 ~ "None",
+    liquor_1000ft < 5  ~ "Few (1-4)",
+    TRUE               ~ "Many (5+)"
+  ))
+
+summary_liquor = crashes_sf %>%
+  st_drop_geometry() %>%
+  group_by(liquor_level) %>%
+  summarize(
+    n_crashes = n(),
+    avg_licenses = mean(liquor_1000ft)
+  )
+
+kable(summary_liquor,
+      col.names = c("Licenses Nearby", "Number of Crashes", "Average Licenses"),
+      digits = 1)
+
+```
+
+```{r}
+crashes_sf %>%
+  st_drop_geometry() %>%
+  arrange(desc(liquor_1000ft)) %>%
+  head(10)
+```
+
+```{r}
+
+#distance to the nearest vision zero network 
+
+```
+
+```{r}
+
+crashes_games = read.csv("crashes_games.csv")
+
+crashes_games = crashes_games %>%
+  filter(dec_lat > 39.8, dec_lat < 40.2,
+         dec_long > -75.35, dec_long < -74.9)
+
+crashes_sf = crashes_games %>%
+  st_as_sf(coords = c("dec_long", "dec_lat"), crs = 4326) %>%
+  st_transform(2272)
+
+```
+
+```{r}
+
+hin_2017 = st_read("vision-zero/high_injury_network_2017.shp") %>% st_transform(2272)
+hin_2020 = st_read("vision-zero/high_injury_network_2020.shp") %>% st_transform(2272)
+
+hin_2017 = hin_2017 %>% filter(!st_is_empty(geometry))
+hin_2020 = hin_2020 %>% filter(!st_is_empty(geometry))
+
+```
+
+
+```{r}
+near_2017 = st_nearest_feature(crashes_sf, hin_2017)
+crashes_sf$dist_hin2017 = as.numeric(st_distance(crashes_sf, hin_2017[near_2017, ], by_element = TRUE))
+
+near_2020 = st_nearest_feature(crashes_sf, hin_2020)
+crashes_sf$dist_hin2020 = as.numeric(st_distance(crashes_sf, hin_2020[near_2020, ], by_element = TRUE))
+
+```
+
+```{r}
+crashes_sf = crashes_sf %>%
+  mutate(
+    dist_hin_ft = if_else(crash_year <= 2019, dist_hin2017, dist_hin2020),
+    on_hin = if_else(dist_hin_ft <= 100, "Yes", "No")
+  )
+
+table(crashes_sf$on_hin)
+
+```
+
+
+```{r}
+hin_by_year = crashes_sf %>%
+  st_drop_geometry() %>%
+  group_by(crash_year) %>%
+  summarize(
+    n_crashes = n(),
+    n_on_hin = sum(on_hin == "Yes"),
+    pct_on_hin = mean(on_hin == "Yes") * 100
+  )
+print(hin_by_year)
+```
+
+
