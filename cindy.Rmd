@@ -1,0 +1,66 @@
+---
+title: "cindy_test"
+output: html_document
+---
+
+```{r}
+library(readr)
+library(tidyverse)
+library(tidycensus)
+library(sf)
+library(caret)
+library(spdep)
+library(nngeo)
+library(stats)
+library(dplyr)
+library(gmodels)
+
+crashes_games <- read_csv("crashes_games.csv")
+
+
+######### TIME PERIOD - BEFORE, DURING, AFTER GAME ######### 
+
+# CATEGORIES
+# -1 - not during game day
+# 1 - before (midnight (0) to kick-off)
+# 2 - during (kick-off + 3 hours)
+# 3 - after (after kick-off + 3 hours)
+
+philly_tracts %>%
+  mutate(reliability = case_when(
+    y_cv < 12  ~ "High",
+    y_cv <= 40 ~ "Moderate",
+    TRUE       ~ "Low"
+  )) %>%
+  st_drop_geometry() %>%
+  count(reliability)
+
+crashes_games <- crashes_games %>%
+  mutate(time_period = case_when(
+    is.na(game_dates) ~ -1,  # not on a game day
+    hour_of_day >= mean_kickoff_hour &
+      hour_of_day <= mean_kickoff_hour + 3 ~ 2,  # during game
+    hour_of_day > mean_kickoff_hour + 3 ~ 3,     # after game
+    hour_of_day < mean_kickoff_hour ~ 1          # before kickoff
+  ))
+  
+
+######### SEPARATING GAME DAYS AND NON-GAME DAYS ######### 
+
+# filter game_dates for na values = NON_GAME_DAYS
+non_game_days <- crashes_games[is.na(crashes_games$game_dates),]
+
+# filter game_dates for non-na values = GAME_DAYS (12527)
+game_days <- crashes_games[!is.na(crashes_games$game_dates),]
+
+# filter out no time game days (8816)
+# game_days <- game_days[!is.na(game_days$hour_of_day),]
+
+write.csv(crashes_games, "crashes_games.csv", row.names = FALSE)
+
+
+
+
+
+
+```
