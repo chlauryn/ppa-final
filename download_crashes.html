@@ -1343,6 +1343,225 @@ $ hin2020_ft   &lt;dbl&gt; 13.68294, 13.68294, 13.68294, 13.68294, 13.68294, 13.
 <h2 class="anchored" data-anchor-id="d.-game-related-predictors">6d. Game-related predictors</h2>
 <p>We will do game_outcomes and game_status, but there is a large number of crashes that do not have the time of crash which will remove a third of our observations.</p>
 <p>We cannot do attendance because 4 out of 7 years does not have the data, and COVID has an effect on some of the years</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb84"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb84-1"><a href="#cb84-1" aria-hidden="true" tabindex="-1"></a><span class="co"># time period for each certain game-day crash with a known hour</span></span>
+<span id="cb84-2"><a href="#cb84-2" aria-hidden="true" tabindex="-1"></a>gd_time <span class="ot">&lt;-</span> crashes_games <span class="sc">%&gt;%</span></span>
+<span id="cb84-3"><a href="#cb84-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(day_of_week <span class="sc">==</span> <span class="dv">1</span>, eagles_game_day <span class="sc">==</span> <span class="dv">1</span>, crash_year <span class="sc">&gt;=</span> <span class="dv">2011</span>,</span>
+<span id="cb84-4"><a href="#cb84-4" aria-hidden="true" tabindex="-1"></a>         <span class="fu">between</span>(dec_lat, <span class="fl">39.86</span>, <span class="fl">40.14</span>), <span class="fu">between</span>(dec_long, <span class="sc">-</span><span class="fl">75.29</span>, <span class="sc">-</span><span class="fl">74.95</span>)) <span class="sc">%&gt;%</span></span>
+<span id="cb84-5"><a href="#cb84-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">hour_of_day =</span> <span class="fu">suppressWarnings</span>(<span class="fu">as.integer</span>(hour_of_day))) <span class="sc">%&gt;%</span></span>
+<span id="cb84-6"><a href="#cb84-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(hour_of_day <span class="sc">%in%</span> <span class="dv">0</span><span class="sc">:</span><span class="dv">23</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb84-7"><a href="#cb84-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">time_period =</span> <span class="fu">case_when</span>(</span>
+<span id="cb84-8"><a href="#cb84-8" aria-hidden="true" tabindex="-1"></a>    hour_of_day <span class="sc">&lt;</span>  mean_kickoff_hour     <span class="sc">~</span> <span class="dv">1</span>,   <span class="co"># before</span></span>
+<span id="cb84-9"><a href="#cb84-9" aria-hidden="true" tabindex="-1"></a>    hour_of_day <span class="sc">&lt;=</span> mean_kickoff_hour <span class="sc">+</span> <span class="dv">3</span> <span class="sc">~</span> <span class="dv">2</span>,   <span class="co"># during</span></span>
+<span id="cb84-10"><a href="#cb84-10" aria-hidden="true" tabindex="-1"></a>    <span class="cn">TRUE</span>                                 <span class="sc">~</span> <span class="dv">3</span>))  <span class="co"># after</span></span>
+<span id="cb84-11"><a href="#cb84-11" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb84-12"><a href="#cb84-12" aria-hidden="true" tabindex="-1"></a>game_crashes_tp <span class="ot">&lt;-</span> gd_time <span class="sc">%&gt;%</span></span>
+<span id="cb84-13"><a href="#cb84-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_as_sf</span>(<span class="at">coords =</span> <span class="fu">c</span>(<span class="st">"dec_long"</span>, <span class="st">"dec_lat"</span>), <span class="at">crs =</span> <span class="dv">4326</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb84-14"><a href="#cb84-14" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_transform</span>(<span class="dv">2272</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb84-15"><a href="#cb84-15" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_join</span>(<span class="fu">select</span>(hex_half, hex_id)) <span class="sc">%&gt;%</span></span>
+<span id="cb84-16"><a href="#cb84-16" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_drop_geometry</span>() <span class="sc">%&gt;%</span></span>
+<span id="cb84-17"><a href="#cb84-17" aria-hidden="true" tabindex="-1"></a>  <span class="fu">count</span>(hex_id, crash_year, crash_month, time_period, <span class="at">name =</span> <span class="st">"crashes"</span>)</span>
+<span id="cb84-18"><a href="#cb84-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb84-19"><a href="#cb84-19" aria-hidden="true" tabindex="-1"></a><span class="co"># panel: every hexagon x game group x period, zeros included</span></span>
+<span id="cb84-20"><a href="#cb84-20" aria-hidden="true" tabindex="-1"></a>game_panel_tp <span class="ot">&lt;-</span> <span class="fu">expand_grid</span>(<span class="at">hex_id =</span> hex_half<span class="sc">$</span>hex_id, game_groups, <span class="at">time_period =</span> <span class="dv">1</span><span class="sc">:</span><span class="dv">3</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb84-21"><a href="#cb84-21" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(game_crashes_tp, <span class="at">by =</span> <span class="fu">c</span>(<span class="st">"hex_id"</span>, <span class="st">"crash_year"</span>, <span class="st">"crash_month"</span>, <span class="st">"time_period"</span>)) <span class="sc">%&gt;%</span></span>
+<span id="cb84-22"><a href="#cb84-22" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">crashes =</span> <span class="fu">coalesce</span>(crashes, <span class="dv">0</span>L),</span>
+<span id="cb84-23"><a href="#cb84-23" aria-hidden="true" tabindex="-1"></a>         <span class="at">time_period =</span> <span class="fu">factor</span>(time_period, <span class="at">levels =</span> <span class="dv">1</span><span class="sc">:</span><span class="dv">3</span>,</span>
+<span id="cb84-24"><a href="#cb84-24" aria-hidden="true" tabindex="-1"></a>                              <span class="at">labels =</span> <span class="fu">c</span>(<span class="st">"Before"</span>, <span class="st">"During"</span>, <span class="st">"After"</span>))) <span class="sc">%&gt;%</span></span>
+<span id="cb84-25"><a href="#cb84-25" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(hex_attr, <span class="at">by =</span> <span class="st">"hex_id"</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb84-26"><a href="#cb84-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(<span class="fu">st_drop_geometry</span>(<span class="fu">select</span>(hex_half, hex_id, liquor_hex, hin2020_ft)), <span class="at">by =</span> <span class="st">"hex_id"</span>)</span>
+<span id="cb84-27"><a href="#cb84-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb84-28"><a href="#cb84-28" aria-hidden="true" tabindex="-1"></a><span class="fu">nrow</span>(game_panel_tp)          <span class="co"># 756 x 7 x 3 = 15,876</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 15876</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb86"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb86-1"><a href="#cb86-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sum</span>(game_panel_tp<span class="sc">$</span>crashes)   <span class="co"># 338 (crashes with a known hour)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1] 338</code></pre>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb88"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb88-1"><a href="#cb88-1" aria-hidden="true" tabindex="-1"></a><span class="co"># save</span></span>
+<span id="cb88-2"><a href="#cb88-2" aria-hidden="true" tabindex="-1"></a><span class="co"># hexagon panel with geometry</span></span>
+<span id="cb88-3"><a href="#cb88-3" aria-hidden="true" tabindex="-1"></a>game_panel_tp_sf <span class="ot">&lt;-</span> hex_half <span class="sc">%&gt;%</span></span>
+<span id="cb88-4"><a href="#cb88-4" aria-hidden="true" tabindex="-1"></a>  dplyr<span class="sc">::</span><span class="fu">select</span>(hex_id) <span class="sc">%&gt;%</span></span>
+<span id="cb88-5"><a href="#cb88-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(game_panel_tp, <span class="at">by =</span> <span class="st">"hex_id"</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb88-6"><a href="#cb88-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_transform</span>(<span class="dv">4326</span>)</span>
+<span id="cb88-7"><a href="#cb88-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb88-8"><a href="#cb88-8" aria-hidden="true" tabindex="-1"></a><span class="fu">st_write</span>(game_panel_tp_sf, <span class="st">"game_panel_timeperiod.geojson"</span>, <span class="at">delete_dsn =</span> <span class="cn">TRUE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Deleting source `game_panel_timeperiod.geojson' using driver `GeoJSON'
+Writing layer `game_panel_timeperiod' to data source 
+  `game_panel_timeperiod.geojson' using driver `GeoJSON'
+Writing 15876 features with 12 fields and geometry type Polygon.</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb90"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb90-1"><a href="#cb90-1" aria-hidden="true" tabindex="-1"></a><span class="co"># hexagons alone with their place predictors (smaller, handy for mapping)</span></span>
+<span id="cb90-2"><a href="#cb90-2" aria-hidden="true" tabindex="-1"></a>hex_half <span class="sc">%&gt;%</span></span>
+<span id="cb90-3"><a href="#cb90-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(hex_attr, <span class="at">by =</span> <span class="st">"hex_id"</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb90-4"><a href="#cb90-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_transform</span>(<span class="dv">4326</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb90-5"><a href="#cb90-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_write</span>(<span class="st">"hexagons_predictors.geojson"</span>, <span class="at">delete_dsn =</span> <span class="cn">TRUE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Deleting source `hexagons_predictors.geojson' using driver `GeoJSON'
+Writing layer `hexagons_predictors' to data source 
+  `hexagons_predictors.geojson' using driver `GeoJSON'
+Writing 756 features with 11 fields and geometry type Polygon.</code></pre>
+</div>
+</div>
+</section>
+<section id="e.-fit-negative-binomial-model" class="level2">
+<h2 class="anchored" data-anchor-id="e.-fit-negative-binomial-model">6e. Fit negative binomial model</h2>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb92"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb92-1"><a href="#cb92-1" aria-hidden="true" tabindex="-1"></a>game_panel_tp <span class="ot">&lt;-</span> game_panel_tp <span class="sc">%&gt;%</span></span>
+<span id="cb92-2"><a href="#cb92-2" aria-hidden="true" tabindex="-1"></a>  dplyr<span class="sc">::</span><span class="fu">select</span>(<span class="sc">-</span><span class="fu">any_of</span>(<span class="st">"mean_kickoff_hour"</span>)) <span class="sc">%&gt;%</span></span>
+<span id="cb92-3"><a href="#cb92-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">left_join</span>(cell_factors <span class="sc">%&gt;%</span> <span class="fu">filter</span>(day_of_week <span class="sc">==</span> <span class="dv">1</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb92-4"><a href="#cb92-4" aria-hidden="true" tabindex="-1"></a>              dplyr<span class="sc">::</span><span class="fu">select</span>(crash_year, crash_month, mean_kickoff_hour),</span>
+<span id="cb92-5"><a href="#cb92-5" aria-hidden="true" tabindex="-1"></a>            <span class="at">by =</span> <span class="fu">c</span>(<span class="st">"crash_year"</span>, <span class="st">"crash_month"</span>)) <span class="sc">%&gt;%</span></span>
+<span id="cb92-6"><a href="#cb92-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">period_hours =</span> <span class="fu">case_when</span>(time_period <span class="sc">==</span> <span class="st">"Before"</span> <span class="sc">~</span> mean_kickoff_hour,</span>
+<span id="cb92-7"><a href="#cb92-7" aria-hidden="true" tabindex="-1"></a>                                  time_period <span class="sc">==</span> <span class="st">"During"</span> <span class="sc">~</span> <span class="dv">3</span>,</span>
+<span id="cb92-8"><a href="#cb92-8" aria-hidden="true" tabindex="-1"></a>                                  <span class="cn">TRUE</span>                    <span class="sc">~</span> <span class="dv">21</span> <span class="sc">-</span> mean_kickoff_hour))</span>
+<span id="cb92-9"><a href="#cb92-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb92-10"><a href="#cb92-10" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(game_panel_tp<span class="sc">$</span>period_hours)   <span class="co"># should all be positive, no NAs</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>   Min. 1st Qu.  Median    Mean 3rd Qu.    Max. 
+   3.00    3.00    6.25    8.00   14.20   16.00 </code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb94"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb94-1"><a href="#cb94-1" aria-hidden="true" tabindex="-1"></a>m_nb <span class="ot">&lt;-</span> MASS<span class="sc">::</span><span class="fu">glm.nb</span>(crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> dist_linc_mi <span class="sc">+</span> mean_temp <span class="sc">+</span></span>
+<span id="cb94-2"><a href="#cb94-2" aria-hidden="true" tabindex="-1"></a>                       liquor_hex <span class="sc">+</span> hin2020_ft <span class="sc">+</span> <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours)),</span>
+<span id="cb94-3"><a href="#cb94-3" aria-hidden="true" tabindex="-1"></a>                     <span class="at">data =</span> game_panel_tp)</span>
+<span id="cb94-4"><a href="#cb94-4" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(m_nb)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+Call:
+MASS::glm.nb(formula = crashes ~ time_period + district + dist_linc_mi + 
+    mean_temp + liquor_hex + hin2020_ft + offset(log(n_dates * 
+    period_hours)), data = game_panel_tp, init.theta = 0.2567547489, 
+    link = log)
+
+Coefficients:
+                               Estimate Std. Error z value Pr(&gt;|z|)    
+(Intercept)                  -8.7025751  0.5661153 -15.372  &lt; 2e-16 ***
+time_periodDuring             0.0910347  0.1703799   0.534 0.593131    
+time_periodAfter              0.0105707  0.1364947   0.077 0.938270    
+districtCentral Northeast     1.6005970  0.6653857   2.406 0.016150 *  
+districtLower Far Northeast   1.7183586  0.8252585   2.082 0.037324 *  
+districtLower North           0.5898120  0.3811096   1.548 0.121714    
+districtLower Northeast       1.6356312  0.5345821   3.060 0.002216 ** 
+districtLower Northwest       0.5326742  0.5730163   0.930 0.352580    
+districtLower South          -1.6612666  0.5453238  -3.046 0.002316 ** 
+districtLower Southwest      -0.4497609  0.3832734  -1.173 0.240606    
+districtNorth                 0.9274021  0.4240504   2.187 0.028742 *  
+districtNorth Delaware        1.4648945  0.6027837   2.430 0.015090 *  
+districtRiver Wards           0.5704825  0.4161474   1.371 0.170417    
+districtSouth                -0.5409465  0.4177325  -1.295 0.195334    
+districtUniversity Southwest  0.4094388  0.3667647   1.116 0.264271    
+districtUpper Far Northeast   1.6507849  0.8903538   1.854 0.063728 .  
+districtUpper North           1.2080111  0.5410044   2.233 0.025555 *  
+districtUpper Northwest       1.5423448  0.5536416   2.786 0.005339 ** 
+districtWest                  0.4624120  0.4021042   1.150 0.250152    
+districtWest Park             0.4458335  0.4164581   1.071 0.284378    
+dist_linc_mi                 -0.2159528  0.0649433  -3.325 0.000883 ***
+mean_temp                     0.0353280  0.0070229   5.030 4.89e-07 ***
+liquor_hex                    0.0030488  0.0055356   0.551 0.581802    
+hin2020_ft                    0.0001281  0.0000244   5.252 1.51e-07 ***
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+(Dispersion parameter for Negative Binomial(0.2568) family taken to be 1)
+
+    Null deviance: 1877.6  on 15875  degrees of freedom
+Residual deviance: 1700.2  on 15852  degrees of freedom
+AIC: 3013.6
+
+Number of Fisher Scoring iterations: 1
+
+              Theta:  0.2568 
+          Std. Err.:  0.0615 
+
+ 2 x log-likelihood:  -2963.6260 </code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb96"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb96-1"><a href="#cb96-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(MASS)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>
+Attaching package: 'MASS'</code></pre>
+</div>
+<div class="cell-output cell-output-stderr">
+<pre><code>The following object is masked from 'package:dplyr':
+
+    select</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb99"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb99-1"><a href="#cb99-1" aria-hidden="true" tabindex="-1"></a>m_nb <span class="ot">&lt;-</span> <span class="fu">glm.nb</span>(crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> dist_linc_mi <span class="sc">+</span> mean_temp <span class="sc">+</span></span>
+<span id="cb99-2"><a href="#cb99-2" aria-hidden="true" tabindex="-1"></a>                 liquor_hex <span class="sc">+</span> hin2020_ft <span class="sc">+</span> <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours)),</span>
+<span id="cb99-3"><a href="#cb99-3" aria-hidden="true" tabindex="-1"></a>               <span class="at">data =</span> game_panel_tp)</span>
+<span id="cb99-4"><a href="#cb99-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb99-5"><a href="#cb99-5" aria-hidden="true" tabindex="-1"></a><span class="fu">summary</span>(m_nb)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+Call:
+glm.nb(formula = crashes ~ time_period + district + dist_linc_mi + 
+    mean_temp + liquor_hex + hin2020_ft + offset(log(n_dates * 
+    period_hours)), data = game_panel_tp, init.theta = 0.2567547489, 
+    link = log)
+
+Coefficients:
+                               Estimate Std. Error z value Pr(&gt;|z|)    
+(Intercept)                  -8.7025751  0.5661153 -15.372  &lt; 2e-16 ***
+time_periodDuring             0.0910347  0.1703799   0.534 0.593131    
+time_periodAfter              0.0105707  0.1364947   0.077 0.938270    
+districtCentral Northeast     1.6005970  0.6653857   2.406 0.016150 *  
+districtLower Far Northeast   1.7183586  0.8252585   2.082 0.037324 *  
+districtLower North           0.5898120  0.3811096   1.548 0.121714    
+districtLower Northeast       1.6356312  0.5345821   3.060 0.002216 ** 
+districtLower Northwest       0.5326742  0.5730163   0.930 0.352580    
+districtLower South          -1.6612666  0.5453238  -3.046 0.002316 ** 
+districtLower Southwest      -0.4497609  0.3832734  -1.173 0.240606    
+districtNorth                 0.9274021  0.4240504   2.187 0.028742 *  
+districtNorth Delaware        1.4648945  0.6027837   2.430 0.015090 *  
+districtRiver Wards           0.5704825  0.4161474   1.371 0.170417    
+districtSouth                -0.5409465  0.4177325  -1.295 0.195334    
+districtUniversity Southwest  0.4094388  0.3667647   1.116 0.264271    
+districtUpper Far Northeast   1.6507849  0.8903538   1.854 0.063728 .  
+districtUpper North           1.2080111  0.5410044   2.233 0.025555 *  
+districtUpper Northwest       1.5423448  0.5536416   2.786 0.005339 ** 
+districtWest                  0.4624120  0.4021042   1.150 0.250152    
+districtWest Park             0.4458335  0.4164581   1.071 0.284378    
+dist_linc_mi                 -0.2159528  0.0649433  -3.325 0.000883 ***
+mean_temp                     0.0353280  0.0070229   5.030 4.89e-07 ***
+liquor_hex                    0.0030488  0.0055356   0.551 0.581802    
+hin2020_ft                    0.0001281  0.0000244   5.252 1.51e-07 ***
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+(Dispersion parameter for Negative Binomial(0.2568) family taken to be 1)
+
+    Null deviance: 1877.6  on 15875  degrees of freedom
+Residual deviance: 1700.2  on 15852  degrees of freedom
+AIC: 3013.6
+
+Number of Fisher Scoring iterations: 1
+
+              Theta:  0.2568 
+          Std. Err.:  0.0615 
+
+ 2 x log-likelihood:  -2963.6260 </code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb101"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb101-1"><a href="#cb101-1" aria-hidden="true" tabindex="-1"></a>broom<span class="sc">::</span><span class="fu">tidy</span>(m_nb, <span class="at">exponentiate =</span> <span class="cn">TRUE</span>, <span class="at">conf.int =</span> <span class="cn">TRUE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 24 × 7
+   term                 estimate std.error statistic  p.value conf.low conf.high
+   &lt;chr&gt;                   &lt;dbl&gt;     &lt;dbl&gt;     &lt;dbl&gt;    &lt;dbl&gt;    &lt;dbl&gt;     &lt;dbl&gt;
+ 1 (Intercept)          0.000166     0.566  -15.4    2.51e-53  5.46e-5  0.000491
+ 2 time_periodDuring    1.10         0.170    0.534  5.93e- 1  7.75e-1  1.52    
+ 3 time_periodAfter     1.01         0.136    0.0774 9.38e- 1  7.70e-1  1.32    
+ 4 districtCentral Nor… 4.96         0.665    2.41   1.61e- 2  1.34e+0 18.4     
+ 5 districtLower Far N… 5.58         0.825    2.08   3.73e- 2  1.09e+0 28.5     
+ 6 districtLower North  1.80         0.381    1.55   1.22e- 1  8.59e-1  3.85    
+ 7 districtLower North… 5.13         0.535    3.06   2.22e- 3  1.79e+0 14.9     
+ 8 districtLower North… 1.70         0.573    0.930  3.53e- 1  5.43e-1  5.18    
+ 9 districtLower South  0.190        0.545   -3.05   2.32e- 3  6.11e-2  0.532   
+10 districtLower South… 0.638        0.383   -1.17   2.41e- 1  3.03e-1  1.36    
+# ℹ 14 more rows</code></pre>
+</div>
+</div>
 </section>
 </section>
 
