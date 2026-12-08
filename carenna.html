@@ -338,6 +338,97 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 10    Many (5+)</code></pre>
 </div>
 </div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="co">#distance to the nearest vision zero network </span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>crashes_games <span class="ot">=</span> <span class="fu">read.csv</span>(<span class="st">"crashes_games.csv"</span>)</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>crashes_games <span class="ot">=</span> crashes_games <span class="sc">%&gt;%</span></span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(dec_lat <span class="sc">&gt;</span> <span class="fl">39.8</span>, dec_lat <span class="sc">&lt;</span> <span class="fl">40.2</span>,</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>         dec_long <span class="sc">&gt;</span> <span class="sc">-</span><span class="fl">75.35</span>, dec_long <span class="sc">&lt;</span> <span class="sc">-</span><span class="fl">74.9</span>)</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>crashes_sf <span class="ot">=</span> crashes_games <span class="sc">%&gt;%</span></span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_as_sf</span>(<span class="at">coords =</span> <span class="fu">c</span>(<span class="st">"dec_long"</span>, <span class="st">"dec_lat"</span>), <span class="at">crs =</span> <span class="dv">4326</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_transform</span>(<span class="dv">2272</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>hin_2017 <span class="ot">=</span> <span class="fu">st_read</span>(<span class="st">"vision-zero/high_injury_network_2017.shp"</span>) <span class="sc">%&gt;%</span> <span class="fu">st_transform</span>(<span class="dv">2272</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Reading layer `high_injury_network_2017' from data source 
+  `C:\cktportfolio\geospatial-finalproject\ppa-final\vision-zero\high_injury_network_2017.shp' 
+  using driver `ESRI Shapefile'
+Simple feature collection with 229 features and 2 fields
+Geometry type: LINESTRING
+Dimension:     XY
+Bounding box:  xmin: -75.2753 ymin: 39.8839 xmax: -74.95876 ymax: 40.13436
+Geodetic CRS:  WGS 84</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>hin_2020 <span class="ot">=</span> <span class="fu">st_read</span>(<span class="st">"vision-zero/high_injury_network_2020.shp"</span>) <span class="sc">%&gt;%</span> <span class="fu">st_transform</span>(<span class="dv">2272</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>Reading layer `high_injury_network_2020' from data source 
+  `C:\cktportfolio\geospatial-finalproject\ppa-final\vision-zero\high_injury_network_2020.shp' 
+  using driver `ESRI Shapefile'
+Simple feature collection with 241 features and 3 fields
+Geometry type: LINESTRING
+Dimension:     XY
+Bounding box:  xmin: -75.2803 ymin: 39.8816 xmax: -74.95876 ymax: 40.13436
+Geodetic CRS:  WGS 84</code></pre>
+</div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb24"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>hin_2017 <span class="ot">=</span> hin_2017 <span class="sc">%&gt;%</span> <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">st_is_empty</span>(geometry))</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a>hin_2020 <span class="ot">=</span> hin_2020 <span class="sc">%&gt;%</span> <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">st_is_empty</span>(geometry))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>near_2017 <span class="ot">=</span> <span class="fu">st_nearest_feature</span>(crashes_sf, hin_2017)</span>
+<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>crashes_sf<span class="sc">$</span>dist_hin2017 <span class="ot">=</span> <span class="fu">as.numeric</span>(<span class="fu">st_distance</span>(crashes_sf, hin_2017[near_2017, ], <span class="at">by_element =</span> <span class="cn">TRUE</span>))</span>
+<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>near_2020 <span class="ot">=</span> <span class="fu">st_nearest_feature</span>(crashes_sf, hin_2020)</span>
+<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>crashes_sf<span class="sc">$</span>dist_hin2020 <span class="ot">=</span> <span class="fu">as.numeric</span>(<span class="fu">st_distance</span>(crashes_sf, hin_2020[near_2020, ], <span class="at">by_element =</span> <span class="cn">TRUE</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb26"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a>crashes_sf <span class="ot">=</span> crashes_sf <span class="sc">%&gt;%</span></span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>    <span class="at">dist_hin_ft =</span> <span class="fu">if_else</span>(crash_year <span class="sc">&lt;=</span> <span class="dv">2019</span>, dist_hin2017, dist_hin2020),</span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>    <span class="at">on_hin =</span> <span class="fu">if_else</span>(dist_hin_ft <span class="sc">&lt;=</span> <span class="dv">100</span>, <span class="st">"Yes"</span>, <span class="st">"No"</span>)</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a><span class="fu">table</span>(crashes_sf<span class="sc">$</span>on_hin)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>
+   No   Yes 
+70794 60638 </code></pre>
+</div>
+</div>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb28"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>hin_by_year <span class="ot">=</span> crashes_sf <span class="sc">%&gt;%</span></span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_drop_geometry</span>() <span class="sc">%&gt;%</span></span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(crash_year) <span class="sc">%&gt;%</span></span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarize</span>(</span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">n_crashes =</span> <span class="fu">n</span>(),</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">n_on_hin =</span> <span class="fu">sum</span>(on_hin <span class="sc">==</span> <span class="st">"Yes"</span>),</span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">pct_on_hin =</span> <span class="fu">mean</span>(on_hin <span class="sc">==</span> <span class="st">"Yes"</span>) <span class="sc">*</span> <span class="dv">100</span></span>
+<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a><span class="fu">print</span>(hin_by_year)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code># A tibble: 14 × 4
+   crash_year n_crashes n_on_hin pct_on_hin
+        &lt;int&gt;     &lt;int&gt;    &lt;int&gt;      &lt;dbl&gt;
+ 1       2011      9941     4299       43.2
+ 2       2012     11281     4874       43.2
+ 3       2013     11072     4820       43.5
+ 4       2014     10565     4553       43.1
+ 5       2015     11453     4847       42.3
+ 6       2016     12137     5124       42.2
+ 7       2017     11013     4520       41.0
+ 8       2018      8768     4366       49.8
+ 9       2019      8900     4461       50.1
+10       2020      8109     4212       51.9
+11       2021      8458     4382       51.8
+12       2022      6911     3575       51.7
+13       2023      6904     3499       50.7
+14       2024      5920     3106       52.5</code></pre>
+</div>
+</div>
 
 </main>
 <!-- /main column -->
