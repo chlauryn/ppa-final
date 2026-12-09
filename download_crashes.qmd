@@ -18,12 +18,12 @@ Philadelphia has joined the **Vision Zero** initiative to eliminate traffic deat
 
 Earlier work predicts traffic congestion after big sporting events ([ArcGIS StoryMap](https://storymaps.arcgis.com/stories/3bf6d7127eac44ef9535fa49c4b6f814)). We focus on crashes instead, with special attention to major routes serving the Linc (Broad Street, Pattison Avenue, Packer Avenue, I-95 and I-76) ([Philly Injury Law](https://philly-injury-law.com/blog/do-eagles-game-days-lead-to-more-philadelphia-crashes/)).
 
-The output is a model that predicts crashes per \_\_\_ft hexagonal grid cell on game days, added up to the city's 65 Police Service Areas (PSAs) so it can be used for game-day deployment of traffic, signal, and EMS resources.
+The output is a model that predicts crashes per 0.5mi wide hexagonal grid cell on game days, added up to the city's 65 Police Service Areas (PSAs) so it can be used for game-day deployment of traffic, signal, and EMS resources.
 
 ## Pipeline
 
 | Step | Action                                                              |
-|-------------|-----------------------------------------------------------|
+|----------------|--------------------------------------------------------|
 | 1    | Pull data                                                           |
 | 2    | Extract Eagles game days vs normal days                             |
 | 3    | Compare Eagle game days vs normal days                              |
@@ -761,20 +761,23 @@ ggsave("lisa_clusters_map.png", width = 8, height = 8, dpi = 300)
 
 # 5. Poisson Distribution
 
+**Dependent variable**
+
+- `crashes`: Number of crashes in a hexagonal grid for a specific condition on game day
+
 **Predictors**
 
 They are tailored to conditions that PennDOT can use to predict crash locations in each hexagon (within their Police Service Area)
 
 - `dist_linc_mi`: miles from the hexagon centroid to Lincoln Financial Field
-- `___`: Whether the hexagon centroid is within 100ft of a Vision Zero route (binary)
+- `hin2020_ft`: Whether the hexagon centroid is within 100ft of a High Indury Network (HIN) (binary)
 - `liquor_level`: Number of liquor licenses within 1000ft of the hexagon centroid (OpenStreetMap) (e.g. hotels, liquor store, pub)
-- `hour_of_day`
-- `weather`
-- fixed effects, `districts`
+- `mean_temp`: Mean temperature
+- fixed effects, `district:` The planning district that each hexagon belongs to (categorized)
 - game-specific:
-  - `game_status`: before/during/after game
-    - for game_status == after, `game_outcome`: whether the Eagles won or lost
-  - `mean_attendance:` Attendance number for the game
+  - `time_period`: before/during/after the game (categorized)
+    - this is offset by `n_dates * period_hours` to standardize the crash counts into a rate per game per hour, so time periods of different lengths can be compared fairly.
+  - (`attendance` was removed because of COVID-19 numbers and missing data for many games)
 
 ## 5a. Checking Poisson Assumptions
 
@@ -1020,7 +1023,9 @@ game_panel_tp_sf <- hex_half %>%
 st_write(game_panel_tp_sf, "game_panel_timeperiod.geojson", delete_dsn = TRUE)
 ```
 
-Define cross-validation using Leave One District Out
+### Define cross-validation using Leave One District Out
+
+Cross-validation is conducted to predict crash outcomes on a new game day, in the same neighborhood.
 
 ```{r}
 # define check_na
