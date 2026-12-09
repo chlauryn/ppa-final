@@ -22,6 +22,7 @@ The output is a model that predicts crashes per 0.5mi wide hexagonal grid cell o
 
 ## Pipeline
 
+<<<<<<< HEAD
 | Step | Action |
 |------------------|------------------------------------------------------|
 | 1 | Pull data |
@@ -31,6 +32,17 @@ The output is a model that predicts crashes per 0.5mi wide hexagonal grid cell o
 | 5 | Build predictors per Poisson fishnet hexagon |
 | 6 | Check relevance of Poisson distribution and fit Negative Binomial distribution insteasd |
 | 7 | Final model and discussion |
+=======
+| Step | Action                                                              |
+|----------------|--------------------------------------------------------|
+| 1    | Pull data                                                           |
+| 2    | Extract Eagles game days vs normal days                             |
+| 3    | Compare Eagle game days vs normal days                              |
+| 4    | LISA hotspots                                                       |
+| 5    | Add predictors for Poisson distribution                             |
+| 6    | Check relevance of Poisson distribution                             |
+| 7    | Fit poisson/negative binomial and aggregate to Police Service Areas |
+>>>>>>> 1e03de5 (explained transformation)
 
 # Setting Up Environment
 
@@ -1106,29 +1118,95 @@ model_log <- log_model(model_log, "base_nb", "base predictors", base_nb, game_pa
 model_log
 ```
 
-## 6f. Transforming variables
+## 6f. Transforming variables and new equations
 
 The negative binomial regression follows a log link equation where:
 
 $log(expected~no.~of~crashes) = β_0 + β_1x_1 + ...$
 
-So, we need to check:
+**Candidates for Transformation**
 
-1.  The right variables are categorized
-2.  NO NEED NORMAL DISTRIBUTION
-3.  The relationship between the predictors and the log of observed count + c is linear
+1.  **Factorization**
+    - Both `district` and `time_period` represent labels and not quantities. By converting into factors, we tell the model to estimate a separate effect for each category.
+2.  **Quadratic Term**
+    - `mean_temp` - Crash counts might be lower at moderate temperatures and higher at both colder and hotter temperatures.
 
-INSERT STUFF HERE
+    - `dist_linc_mi` -
+3.  **Log Transformation**
+    - `liquor licenses` and `HIN (feet)`
+
+    - Both are highly right-skewed.
+
+```{r}
+library(ggplot2)
+
+# QUADRATIC TERM
+
+ggplot(game_panel_tp, aes(x = dist_linc_mi)) +
+  geom_histogram(bins = 30, na.rm = TRUE) +
+  labs(x = "Distance to the Linc (miles)", y = "Number of observations") +
+  theme_minimal()
+
+ggplot(game_panel_tp, aes(x = mean_temp)) +
+  geom_histogram(bins = 30, na.rm = TRUE) +
+  labs(x = "Mean temperature (degrees Faherenheit)", y = "Number of observations") +
+  theme_minimal()
+```
 
 ```{r}
 
+# LOG TRANSFORMATION
+
+ggplot(game_panel_tp, aes(x = liquor_hex)) + geom_histogram(bins = 30, na.rm = TRUE) + labs(x = "Number of Liquors Licenses Per Hexagon", y = "Number of observations") + theme_minimal()
+
+ggplot(game_panel_tp, aes(x = hin2020_ft)) + geom_histogram(bins = 30, na.rm = TRUE) + labs(x = "HIN in feet", y = "Number of observations") + theme_minimal()
+
+
+```
+
+```{r}
+{r}
+library(rlang)
+
+predictors_nb <- c("dist_linc_mi", "liquor_hex", "hin2020_ft")
+c0 <- 0.5   # small constant so zero-crash hexagons don't become log(0)
+
+hex_df <- game_panel_tp %>%
+  group_by(hex_id) %>%
+  summarise(crashes  = sum(crashes),
+            exposure = sum(n_dates * period_hours),
+            across(all_of(predictors_nb), first), .groups = "drop") %>%
+  mutate(log_rate = log((crashes + c0) / exposure))
+
+for (pred in predictors_nb) {
+  p <- ggplot(hex_df, aes(x = !!parse_expr(pred), y = log_rate)) +
+    geom_point(alpha = 0.4, color = "darkblue") +
+    geom_smooth(color = "red", se = FALSE) +
+    theme_minimal() +
+    labs(title = paste("log(crash rate + c) vs", pred),
+         x = pred, y = "log((crashes + 0.5) / exposure)")
+  print(p)
+}
+```
+
+**TRANSFORMING THE VARIABLES**
+
+```{r}
+
+# FACTORIZATION
 # factorizing district and time_period since they are categories. 
-# we don't want to 
+
 game_panel_tp <- game_panel_tp |>
   dplyr::mutate(
     district = factor(district),
     time_period = factor(time_period),
   )
+
+```
+
+**RUNNING NEW EQUATIONS USING TRANSFORMED VARIABLES**
+
+```{r}
 
 # squaring distance to Linc 
 nb1 <- crashes ~ time_period + district + dist_linc_mi +
@@ -1177,53 +1255,11 @@ model_log <- log_model(model_log, "nb6", "+ wind", nb6, game_panel_tp, "")
 
 ```
 
+**UPDATED MODEL LOG**
+
 ```{r}
 model_log
 #model_log <- list()
 ```
 
-```{r}
-library(rlang)
-
-predictors_nb <- c("dist_linc_mi", "liquor_hex", "hin2020_ft")
-c0 <- 0.5   # small constant so zero-crash hexagons don't become log(0)
-
-hex_df <- game_panel_tp %>%
-  group_by(hex_id) %>%
-  summarise(crashes  = sum(crashes),
-            exposure = sum(n_dates * period_hours),
-            across(all_of(predictors_nb), first), .groups = "drop") %>%
-  mutate(log_rate = log((crashes + c0) / exposure))
-
-for (pred in predictors_nb) {
-  p <- ggplot(hex_df, aes(x = !!parse_expr(pred), y = log_rate)) +
-    geom_point(alpha = 0.4, color = "darkblue") +
-    geom_smooth(color = "red", se = FALSE) +
-    theme_minimal() +
-    labs(title = paste("log(crash rate + c) vs", pred),
-         x = pred, y = "log((crashes + 0.5) / exposure)")
-  print(p)
-}
-```
-
-- distance to Linc might need a squared term
-
-- liquor licenses might need log1p
-
-- HIN feet might need log1p
-
-## 6e. New nb equations
-
-```{r}
-# for example
-second_nb <- update(base_nb, . ~ . + log1p(dist_linc_mi))
-
-# 2. log it: this adds one row to model_log
-model_log <- log_model(model_log, "second_nb", "log distance to Linc", second_nb, game_panel_tp)
-model_log
-```
-
-```{r}
-model_log
-#model_log <- model_log[-1, ]
-```
+## 
