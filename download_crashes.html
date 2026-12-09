@@ -1549,68 +1549,80 @@ Writing 15876 features with 14 fields and geometry type Polygon.</code></pre>
 </ol>
 <p>INSERT STUFF HERE</p>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb95"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb95-1"><a href="#cb95-1" aria-hidden="true" tabindex="-1"></a><span class="co"># squaring distance to Linc </span></span>
-<span id="cb95-2"><a href="#cb95-2" aria-hidden="true" tabindex="-1"></a>nb1 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span></span>
-<span id="cb95-3"><a href="#cb95-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">I</span>(dist_linc_mi<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> mean_temp <span class="sc">+</span> liquor_hex <span class="sc">+</span> hin2020_ft <span class="sc">+</span></span>
-<span id="cb95-4"><a href="#cb95-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
-<span id="cb95-5"><a href="#cb95-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb95-6"><a href="#cb95-6" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb1"</span>, <span class="st">"base predictors, square dist_linc_mi"</span>, nb1, game_panel_tp, <span class="st">"increased RMSE from base a tiny bit"</span>)</span>
-<span id="cb95-7"><a href="#cb95-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb95-8"><a href="#cb95-8" aria-hidden="true" tabindex="-1"></a><span class="co"># logging liquor licenses might need log1p</span></span>
-<span id="cb95-9"><a href="#cb95-9" aria-hidden="true" tabindex="-1"></a>nb2 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> dist_linc_mi <span class="sc">+</span> mean_temp <span class="sc">+</span></span>
-<span id="cb95-10"><a href="#cb95-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">log1p</span>(liquor_hex) <span class="sc">+</span> hin2020_ft <span class="sc">+</span></span>
-<span id="cb95-11"><a href="#cb95-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
-<span id="cb95-12"><a href="#cb95-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb95-13"><a href="#cb95-13" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb2"</span>, <span class="st">"base predictors, log liquor licenses"</span>, nb2, game_panel_tp, <span class="st">"increased a bit more than nb1"</span>)</span>
-<span id="cb95-14"><a href="#cb95-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb95-15"><a href="#cb95-15" aria-hidden="true" tabindex="-1"></a><span class="co"># logging HIN feet</span></span>
-<span id="cb95-16"><a href="#cb95-16" aria-hidden="true" tabindex="-1"></a>nb3 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> dist_linc_mi <span class="sc">+</span> mean_temp <span class="sc">+</span></span>
-<span id="cb95-17"><a href="#cb95-17" aria-hidden="true" tabindex="-1"></a>  liquor_hex <span class="sc">+</span> <span class="fu">log1p</span>(hin2020_ft) <span class="sc">+</span></span>
-<span id="cb95-18"><a href="#cb95-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
-<span id="cb95-19"><a href="#cb95-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb95-20"><a href="#cb95-20" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb3"</span>, <span class="st">"base predictors, log HIN feet"</span>, nb3, game_panel_tp, <span class="st">"decreased 0.0005663 in RMSE from base"</span>)</span>
-<span id="cb95-21"><a href="#cb95-21" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb95-22"><a href="#cb95-22" aria-hidden="true" tabindex="-1"></a><span class="co"># using all three transformed variables </span></span>
-<span id="cb95-23"><a href="#cb95-23" aria-hidden="true" tabindex="-1"></a>nb4 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span></span>
-<span id="cb95-24"><a href="#cb95-24" aria-hidden="true" tabindex="-1"></a>  <span class="fu">I</span>(dist_linc_mi<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> mean_temp <span class="sc">+</span>  <span class="fu">log1p</span>(liquor_hex) <span class="sc">+</span> <span class="fu">log1p</span>(hin2020_ft) <span class="sc">+</span></span>
-<span id="cb95-25"><a href="#cb95-25" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
-<span id="cb95-26"><a href="#cb95-26" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb95-27"><a href="#cb95-27" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb4"</span>, <span class="st">"base predictors + three transformed var"</span>, nb4, game_panel_tp, <span class="st">"decreased in RMSE from base"</span>)</span>
-<span id="cb95-28"><a href="#cb95-28" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb95-29"><a href="#cb95-29" aria-hidden="true" tabindex="-1"></a><span class="co"># quadratic temperature term</span></span>
-<span id="cb95-30"><a href="#cb95-30" aria-hidden="true" tabindex="-1"></a><span class="co"># crash counts might be lower at moderate temperatures and higher at both colder and hotter temperatures</span></span>
-<span id="cb95-31"><a href="#cb95-31" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb95-32"><a href="#cb95-32" aria-hidden="true" tabindex="-1"></a>nb5 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> <span class="fu">I</span>(dist_linc_mi<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> <span class="fu">I</span>(mean_temp<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span></span>
-<span id="cb95-33"><a href="#cb95-33" aria-hidden="true" tabindex="-1"></a>  <span class="fu">log1p</span>(liquor_hex) <span class="sc">+</span> <span class="fu">log1p</span>(hin2020_ft) <span class="sc">+</span></span>
-<span id="cb95-34"><a href="#cb95-34" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
-<span id="cb95-35"><a href="#cb95-35" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb95-36"><a href="#cb95-36" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb5"</span>, <span class="st">"base predictors + transformed var + quadratic temp term"</span>, nb5, game_panel_tp, <span class="st">"lowest RMSE so far"</span>)</span>
-<span id="cb95-37"><a href="#cb95-37" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb95-38"><a href="#cb95-38" aria-hidden="true" tabindex="-1"></a><span class="co"># adding wind</span></span>
-<span id="cb95-39"><a href="#cb95-39" aria-hidden="true" tabindex="-1"></a>nb6 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> dist_linc_mi <span class="sc">+</span> <span class="fu">I</span>(mean_temp<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> mean_wind <span class="sc">+</span></span>
-<span id="cb95-40"><a href="#cb95-40" aria-hidden="true" tabindex="-1"></a>  <span class="fu">log1p</span>(liquor_hex) <span class="sc">+</span> <span class="fu">log1p</span>(hin2020_ft) <span class="sc">+</span></span>
-<span id="cb95-41"><a href="#cb95-41" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
-<span id="cb95-42"><a href="#cb95-42" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb95-43"><a href="#cb95-43" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb6"</span>, <span class="st">"+ wind"</span>, nb6, game_panel_tp, <span class="st">""</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb95"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb95-1"><a href="#cb95-1" aria-hidden="true" tabindex="-1"></a><span class="co"># factorizing district and time_period since they are categories. </span></span>
+<span id="cb95-2"><a href="#cb95-2" aria-hidden="true" tabindex="-1"></a><span class="co"># we don't want to </span></span>
+<span id="cb95-3"><a href="#cb95-3" aria-hidden="true" tabindex="-1"></a>game_panel_tp <span class="ot">&lt;-</span> game_panel_tp <span class="sc">|&gt;</span></span>
+<span id="cb95-4"><a href="#cb95-4" aria-hidden="true" tabindex="-1"></a>  dplyr<span class="sc">::</span><span class="fu">mutate</span>(</span>
+<span id="cb95-5"><a href="#cb95-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">district =</span> <span class="fu">factor</span>(district),</span>
+<span id="cb95-6"><a href="#cb95-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">time_period =</span> <span class="fu">factor</span>(time_period),</span>
+<span id="cb95-7"><a href="#cb95-7" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb95-8"><a href="#cb95-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb95-9"><a href="#cb95-9" aria-hidden="true" tabindex="-1"></a><span class="co"># squaring distance to Linc </span></span>
+<span id="cb95-10"><a href="#cb95-10" aria-hidden="true" tabindex="-1"></a>nb1 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> dist_linc_mi <span class="sc">+</span></span>
+<span id="cb95-11"><a href="#cb95-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">I</span>(dist_linc_mi<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> mean_temp <span class="sc">+</span> liquor_hex <span class="sc">+</span> hin2020_ft <span class="sc">+</span></span>
+<span id="cb95-12"><a href="#cb95-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
+<span id="cb95-13"><a href="#cb95-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb95-14"><a href="#cb95-14" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb1"</span>, <span class="st">"base predictors, square dist_linc_mi"</span>, nb1, game_panel_tp, <span class="st">"increased RMSE from base a tiny bit"</span>)</span>
+<span id="cb95-15"><a href="#cb95-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb95-16"><a href="#cb95-16" aria-hidden="true" tabindex="-1"></a><span class="co"># logging liquor licenses might need log1p</span></span>
+<span id="cb95-17"><a href="#cb95-17" aria-hidden="true" tabindex="-1"></a>nb2 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> dist_linc_mi <span class="sc">+</span> mean_temp <span class="sc">+</span></span>
+<span id="cb95-18"><a href="#cb95-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">log1p</span>(liquor_hex) <span class="sc">+</span> hin2020_ft <span class="sc">+</span></span>
+<span id="cb95-19"><a href="#cb95-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
+<span id="cb95-20"><a href="#cb95-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb95-21"><a href="#cb95-21" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb2"</span>, <span class="st">"base predictors, log liquor licenses"</span>, nb2, game_panel_tp, <span class="st">"increased a bit more than nb1"</span>)</span>
+<span id="cb95-22"><a href="#cb95-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb95-23"><a href="#cb95-23" aria-hidden="true" tabindex="-1"></a><span class="co"># logging HIN feet</span></span>
+<span id="cb95-24"><a href="#cb95-24" aria-hidden="true" tabindex="-1"></a>nb3 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> dist_linc_mi <span class="sc">+</span> mean_temp <span class="sc">+</span></span>
+<span id="cb95-25"><a href="#cb95-25" aria-hidden="true" tabindex="-1"></a>  liquor_hex <span class="sc">+</span> <span class="fu">log1p</span>(hin2020_ft) <span class="sc">+</span></span>
+<span id="cb95-26"><a href="#cb95-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
+<span id="cb95-27"><a href="#cb95-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb95-28"><a href="#cb95-28" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb3"</span>, <span class="st">"base predictors, log HIN feet"</span>, nb3, game_panel_tp, <span class="st">"decreased 0.0005663 in RMSE from base"</span>)</span>
+<span id="cb95-29"><a href="#cb95-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb95-30"><a href="#cb95-30" aria-hidden="true" tabindex="-1"></a><span class="co"># using all three transformed variables </span></span>
+<span id="cb95-31"><a href="#cb95-31" aria-hidden="true" tabindex="-1"></a>nb4 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> dist_linc_mi <span class="sc">+</span></span>
+<span id="cb95-32"><a href="#cb95-32" aria-hidden="true" tabindex="-1"></a>  <span class="fu">I</span>(dist_linc_mi<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> mean_temp <span class="sc">+</span>  <span class="fu">log1p</span>(liquor_hex) <span class="sc">+</span> <span class="fu">log1p</span>(hin2020_ft) <span class="sc">+</span></span>
+<span id="cb95-33"><a href="#cb95-33" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
+<span id="cb95-34"><a href="#cb95-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb95-35"><a href="#cb95-35" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb4"</span>, <span class="st">"base predictors + three transformed var"</span>, nb4, game_panel_tp, <span class="st">"decreased in RMSE from base"</span>)</span>
+<span id="cb95-36"><a href="#cb95-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb95-37"><a href="#cb95-37" aria-hidden="true" tabindex="-1"></a><span class="co"># quadratic temperature term</span></span>
+<span id="cb95-38"><a href="#cb95-38" aria-hidden="true" tabindex="-1"></a><span class="co"># crash counts might be lower at moderate temperatures and higher at both colder and hotter temperatures</span></span>
+<span id="cb95-39"><a href="#cb95-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb95-40"><a href="#cb95-40" aria-hidden="true" tabindex="-1"></a>nb5 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> dist_linc_mi <span class="sc">+</span> mean_temp <span class="sc">+</span> <span class="fu">I</span>(mean_temp<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span></span>
+<span id="cb95-41"><a href="#cb95-41" aria-hidden="true" tabindex="-1"></a>  <span class="fu">log1p</span>(liquor_hex) <span class="sc">+</span> <span class="fu">log1p</span>(hin2020_ft) <span class="sc">+</span></span>
+<span id="cb95-42"><a href="#cb95-42" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
+<span id="cb95-43"><a href="#cb95-43" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb95-44"><a href="#cb95-44" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb5"</span>, <span class="st">"base predictors + transformed var + quadratic temp term"</span>, nb5, game_panel_tp, <span class="st">"lowest RMSE so far"</span>)</span>
+<span id="cb95-45"><a href="#cb95-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb95-46"><a href="#cb95-46" aria-hidden="true" tabindex="-1"></a><span class="co"># adding wind</span></span>
+<span id="cb95-47"><a href="#cb95-47" aria-hidden="true" tabindex="-1"></a>nb6 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> dist_linc_mi <span class="sc">+</span> <span class="fu">I</span>(dist_linc_mi<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> mean_temp <span class="sc">+</span> <span class="fu">I</span>(mean_temp<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> mean_wind <span class="sc">+</span></span>
+<span id="cb95-48"><a href="#cb95-48" aria-hidden="true" tabindex="-1"></a>  <span class="fu">log1p</span>(liquor_hex) <span class="sc">+</span> <span class="fu">log1p</span>(hin2020_ft) <span class="sc">+</span></span>
+<span id="cb95-49"><a href="#cb95-49" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
+<span id="cb95-50"><a href="#cb95-50" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb95-51"><a href="#cb95-51" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb6"</span>, <span class="st">"+ wind"</span>, nb6, game_panel_tp, <span class="st">""</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stderr">
+<pre><code>Warning: glm.fit: fitted rates numerically 0 occurred
+Warning: glm.fit: fitted rates numerically 0 occurred</code></pre>
+</div>
 </div>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb96"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb96-1"><a href="#cb96-1" aria-hidden="true" tabindex="-1"></a>model_log</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb97"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb97-1"><a href="#cb97-1" aria-hidden="true" tabindex="-1"></a>model_log</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 7 × 4
-  model   added                                                   cv_rmse notes 
-  &lt;chr&gt;   &lt;chr&gt;                                                     &lt;dbl&gt; &lt;chr&gt; 
-1 base_nb base predictors                                           0.132 ""    
-2 nb1     base predictors, square dist_linc_mi                      0.132 "incr…
-3 nb2     base predictors, log liquor licenses                      0.133 "incr…
-4 nb3     base predictors, log HIN feet                             0.132 "decr…
-5 nb4     base predictors + three transformed var                   0.132 "decr…
-6 nb5     base predictors + transformed var + quadratic temp term   0.132 "lowe…
-7 nb6     + wind                                                    0.133 ""    </code></pre>
+  model   added                                                    cv_rmse notes
+  &lt;chr&gt;   &lt;chr&gt;                                                      &lt;dbl&gt; &lt;chr&gt;
+1 base_nb base predictors                                         1.32e- 1 ""   
+2 nb1     base predictors, square dist_linc_mi                    1.32e- 1 "inc…
+3 nb2     base predictors, log liquor licenses                    1.33e- 1 "inc…
+4 nb3     base predictors, log HIN feet                           1.32e- 1 "dec…
+5 nb4     base predictors + three transformed var                 1.32e- 1 "dec…
+6 nb5     base predictors + transformed var + quadratic temp term 3.77e+13 "low…
+7 nb6     + wind                                                  1.27e+77 ""   </code></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb98"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb98-1"><a href="#cb98-1" aria-hidden="true" tabindex="-1"></a><span class="co">#model_log &lt;- list()</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb99"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb99-1"><a href="#cb99-1" aria-hidden="true" tabindex="-1"></a><span class="co">#model_log &lt;- list()</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb99"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb99-1"><a href="#cb99-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(rlang)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb100"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb100-1"><a href="#cb100-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(rlang)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stderr">
 <pre><code>
 Attaching package: 'rlang'</code></pre>
@@ -1626,25 +1638,25 @@ Attaching package: 'rlang'</code></pre>
     flatten, flatten_chr, flatten_dbl, flatten_int, flatten_lgl,
     flatten_raw, invoke, splice</code></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb103"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb103-1"><a href="#cb103-1" aria-hidden="true" tabindex="-1"></a>predictors_nb <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"dist_linc_mi"</span>, <span class="st">"liquor_hex"</span>, <span class="st">"hin2020_ft"</span>)</span>
-<span id="cb103-2"><a href="#cb103-2" aria-hidden="true" tabindex="-1"></a>c0 <span class="ot">&lt;-</span> <span class="fl">0.5</span>   <span class="co"># small constant so zero-crash hexagons don't become log(0)</span></span>
-<span id="cb103-3"><a href="#cb103-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb103-4"><a href="#cb103-4" aria-hidden="true" tabindex="-1"></a>hex_df <span class="ot">&lt;-</span> game_panel_tp <span class="sc">%&gt;%</span></span>
-<span id="cb103-5"><a href="#cb103-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(hex_id) <span class="sc">%&gt;%</span></span>
-<span id="cb103-6"><a href="#cb103-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">crashes  =</span> <span class="fu">sum</span>(crashes),</span>
-<span id="cb103-7"><a href="#cb103-7" aria-hidden="true" tabindex="-1"></a>            <span class="at">exposure =</span> <span class="fu">sum</span>(n_dates <span class="sc">*</span> period_hours),</span>
-<span id="cb103-8"><a href="#cb103-8" aria-hidden="true" tabindex="-1"></a>            <span class="fu">across</span>(<span class="fu">all_of</span>(predictors_nb), first), <span class="at">.groups =</span> <span class="st">"drop"</span>) <span class="sc">%&gt;%</span></span>
-<span id="cb103-9"><a href="#cb103-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">log_rate =</span> <span class="fu">log</span>((crashes <span class="sc">+</span> c0) <span class="sc">/</span> exposure))</span>
-<span id="cb103-10"><a href="#cb103-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb103-11"><a href="#cb103-11" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (pred <span class="cf">in</span> predictors_nb) {</span>
-<span id="cb103-12"><a href="#cb103-12" aria-hidden="true" tabindex="-1"></a>  p <span class="ot">&lt;-</span> <span class="fu">ggplot</span>(hex_df, <span class="fu">aes</span>(<span class="at">x =</span> <span class="sc">!!</span><span class="fu">parse_expr</span>(pred), <span class="at">y =</span> log_rate)) <span class="sc">+</span></span>
-<span id="cb103-13"><a href="#cb103-13" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_point</span>(<span class="at">alpha =</span> <span class="fl">0.4</span>, <span class="at">color =</span> <span class="st">"darkblue"</span>) <span class="sc">+</span></span>
-<span id="cb103-14"><a href="#cb103-14" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_smooth</span>(<span class="at">color =</span> <span class="st">"red"</span>, <span class="at">se =</span> <span class="cn">FALSE</span>) <span class="sc">+</span></span>
-<span id="cb103-15"><a href="#cb103-15" aria-hidden="true" tabindex="-1"></a>    <span class="fu">theme_minimal</span>() <span class="sc">+</span></span>
-<span id="cb103-16"><a href="#cb103-16" aria-hidden="true" tabindex="-1"></a>    <span class="fu">labs</span>(<span class="at">title =</span> <span class="fu">paste</span>(<span class="st">"log(crash rate + c) vs"</span>, pred),</span>
-<span id="cb103-17"><a href="#cb103-17" aria-hidden="true" tabindex="-1"></a>         <span class="at">x =</span> pred, <span class="at">y =</span> <span class="st">"log((crashes + 0.5) / exposure)"</span>)</span>
-<span id="cb103-18"><a href="#cb103-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">print</span>(p)</span>
-<span id="cb103-19"><a href="#cb103-19" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb104"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb104-1"><a href="#cb104-1" aria-hidden="true" tabindex="-1"></a>predictors_nb <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"dist_linc_mi"</span>, <span class="st">"liquor_hex"</span>, <span class="st">"hin2020_ft"</span>)</span>
+<span id="cb104-2"><a href="#cb104-2" aria-hidden="true" tabindex="-1"></a>c0 <span class="ot">&lt;-</span> <span class="fl">0.5</span>   <span class="co"># small constant so zero-crash hexagons don't become log(0)</span></span>
+<span id="cb104-3"><a href="#cb104-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb104-4"><a href="#cb104-4" aria-hidden="true" tabindex="-1"></a>hex_df <span class="ot">&lt;-</span> game_panel_tp <span class="sc">%&gt;%</span></span>
+<span id="cb104-5"><a href="#cb104-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(hex_id) <span class="sc">%&gt;%</span></span>
+<span id="cb104-6"><a href="#cb104-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">crashes  =</span> <span class="fu">sum</span>(crashes),</span>
+<span id="cb104-7"><a href="#cb104-7" aria-hidden="true" tabindex="-1"></a>            <span class="at">exposure =</span> <span class="fu">sum</span>(n_dates <span class="sc">*</span> period_hours),</span>
+<span id="cb104-8"><a href="#cb104-8" aria-hidden="true" tabindex="-1"></a>            <span class="fu">across</span>(<span class="fu">all_of</span>(predictors_nb), first), <span class="at">.groups =</span> <span class="st">"drop"</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb104-9"><a href="#cb104-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">log_rate =</span> <span class="fu">log</span>((crashes <span class="sc">+</span> c0) <span class="sc">/</span> exposure))</span>
+<span id="cb104-10"><a href="#cb104-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb104-11"><a href="#cb104-11" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (pred <span class="cf">in</span> predictors_nb) {</span>
+<span id="cb104-12"><a href="#cb104-12" aria-hidden="true" tabindex="-1"></a>  p <span class="ot">&lt;-</span> <span class="fu">ggplot</span>(hex_df, <span class="fu">aes</span>(<span class="at">x =</span> <span class="sc">!!</span><span class="fu">parse_expr</span>(pred), <span class="at">y =</span> log_rate)) <span class="sc">+</span></span>
+<span id="cb104-13"><a href="#cb104-13" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_point</span>(<span class="at">alpha =</span> <span class="fl">0.4</span>, <span class="at">color =</span> <span class="st">"darkblue"</span>) <span class="sc">+</span></span>
+<span id="cb104-14"><a href="#cb104-14" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_smooth</span>(<span class="at">color =</span> <span class="st">"red"</span>, <span class="at">se =</span> <span class="cn">FALSE</span>) <span class="sc">+</span></span>
+<span id="cb104-15"><a href="#cb104-15" aria-hidden="true" tabindex="-1"></a>    <span class="fu">theme_minimal</span>() <span class="sc">+</span></span>
+<span id="cb104-16"><a href="#cb104-16" aria-hidden="true" tabindex="-1"></a>    <span class="fu">labs</span>(<span class="at">title =</span> <span class="fu">paste</span>(<span class="st">"log(crash rate + c) vs"</span>, pred),</span>
+<span id="cb104-17"><a href="#cb104-17" aria-hidden="true" tabindex="-1"></a>         <span class="at">x =</span> pred, <span class="at">y =</span> <span class="st">"log((crashes + 0.5) / exposure)"</span>)</span>
+<span id="cb104-18"><a href="#cb104-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">print</span>(p)</span>
+<span id="cb104-19"><a href="#cb104-19" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stderr">
 <pre><code>`geom_smooth()` using method = 'loess' and formula = 'y ~ x'</code></pre>
 </div>
@@ -1685,42 +1697,42 @@ Attaching package: 'rlang'</code></pre>
 <section id="e.-new-nb-equations" class="level2">
 <h2 class="anchored" data-anchor-id="e.-new-nb-equations">6e. New nb equations</h2>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb107"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb107-1"><a href="#cb107-1" aria-hidden="true" tabindex="-1"></a><span class="co"># for example</span></span>
-<span id="cb107-2"><a href="#cb107-2" aria-hidden="true" tabindex="-1"></a>second_nb <span class="ot">&lt;-</span> <span class="fu">update</span>(base_nb, . <span class="sc">~</span> . <span class="sc">+</span> <span class="fu">log1p</span>(dist_linc_mi))</span>
-<span id="cb107-3"><a href="#cb107-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb107-4"><a href="#cb107-4" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. log it: this adds one row to model_log</span></span>
-<span id="cb107-5"><a href="#cb107-5" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"second_nb"</span>, <span class="st">"log distance to Linc"</span>, second_nb, game_panel_tp)</span>
-<span id="cb107-6"><a href="#cb107-6" aria-hidden="true" tabindex="-1"></a>model_log</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb108"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb108-1"><a href="#cb108-1" aria-hidden="true" tabindex="-1"></a><span class="co"># for example</span></span>
+<span id="cb108-2"><a href="#cb108-2" aria-hidden="true" tabindex="-1"></a>second_nb <span class="ot">&lt;-</span> <span class="fu">update</span>(base_nb, . <span class="sc">~</span> . <span class="sc">+</span> <span class="fu">log1p</span>(dist_linc_mi))</span>
+<span id="cb108-3"><a href="#cb108-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb108-4"><a href="#cb108-4" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. log it: this adds one row to model_log</span></span>
+<span id="cb108-5"><a href="#cb108-5" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"second_nb"</span>, <span class="st">"log distance to Linc"</span>, second_nb, game_panel_tp)</span>
+<span id="cb108-6"><a href="#cb108-6" aria-hidden="true" tabindex="-1"></a>model_log</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 8 × 4
   model     added                                                  cv_rmse notes
   &lt;chr&gt;     &lt;chr&gt;                                                    &lt;dbl&gt; &lt;chr&gt;
-1 base_nb   base predictors                                          0.132 ""   
-2 nb1       base predictors, square dist_linc_mi                     0.132 "inc…
-3 nb2       base predictors, log liquor licenses                     0.133 "inc…
-4 nb3       base predictors, log HIN feet                            0.132 "dec…
-5 nb4       base predictors + three transformed var                  0.132 "dec…
-6 nb5       base predictors + transformed var + quadratic temp te…   0.132 "low…
-7 nb6       + wind                                                   0.133 ""   
-8 second_nb log distance to Linc                                     0.132 ""   </code></pre>
+1 base_nb   base predictors                                       1.32e- 1 ""   
+2 nb1       base predictors, square dist_linc_mi                  1.32e- 1 "inc…
+3 nb2       base predictors, log liquor licenses                  1.33e- 1 "inc…
+4 nb3       base predictors, log HIN feet                         1.32e- 1 "dec…
+5 nb4       base predictors + three transformed var               1.32e- 1 "dec…
+6 nb5       base predictors + transformed var + quadratic temp t… 3.77e+13 "low…
+7 nb6       + wind                                                1.27e+77 ""   
+8 second_nb log distance to Linc                                  1.32e- 1 ""   </code></pre>
 </div>
 </div>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb109"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb109-1"><a href="#cb109-1" aria-hidden="true" tabindex="-1"></a>model_log</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb110"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb110-1"><a href="#cb110-1" aria-hidden="true" tabindex="-1"></a>model_log</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 8 × 4
   model     added                                                  cv_rmse notes
   &lt;chr&gt;     &lt;chr&gt;                                                    &lt;dbl&gt; &lt;chr&gt;
-1 base_nb   base predictors                                          0.132 ""   
-2 nb1       base predictors, square dist_linc_mi                     0.132 "inc…
-3 nb2       base predictors, log liquor licenses                     0.133 "inc…
-4 nb3       base predictors, log HIN feet                            0.132 "dec…
-5 nb4       base predictors + three transformed var                  0.132 "dec…
-6 nb5       base predictors + transformed var + quadratic temp te…   0.132 "low…
-7 nb6       + wind                                                   0.133 ""   
-8 second_nb log distance to Linc                                     0.132 ""   </code></pre>
+1 base_nb   base predictors                                       1.32e- 1 ""   
+2 nb1       base predictors, square dist_linc_mi                  1.32e- 1 "inc…
+3 nb2       base predictors, log liquor licenses                  1.33e- 1 "inc…
+4 nb3       base predictors, log HIN feet                         1.32e- 1 "dec…
+5 nb4       base predictors + three transformed var               1.32e- 1 "dec…
+6 nb5       base predictors + transformed var + quadratic temp t… 3.77e+13 "low…
+7 nb6       + wind                                                1.27e+77 ""   
+8 second_nb log distance to Linc                                  1.32e- 1 ""   </code></pre>
 </div>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb111"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb111-1"><a href="#cb111-1" aria-hidden="true" tabindex="-1"></a><span class="co">#model_log &lt;- model_log[-1, ]</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb112"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb112-1"><a href="#cb112-1" aria-hidden="true" tabindex="-1"></a><span class="co">#model_log &lt;- model_log[-1, ]</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>
 </section>
