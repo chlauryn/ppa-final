@@ -1112,8 +1112,16 @@ INSERT STUFF HERE
 
 ```{r}
 
+# factorizing district and time_period since they are categories. 
+# we don't want to 
+game_panel_tp <- game_panel_tp |>
+  dplyr::mutate(
+    district = factor(district),
+    time_period = factor(time_period),
+  )
+
 # squaring distance to Linc 
-nb1 <- crashes ~ time_period + district +
+nb1 <- crashes ~ time_period + district + dist_linc_mi +
   I(dist_linc_mi^2) + mean_temp + liquor_hex + hin2020_ft +
   offset(log(n_dates * period_hours))
 
@@ -1134,7 +1142,7 @@ nb3 <- crashes ~ time_period + district + dist_linc_mi + mean_temp +
 model_log <- log_model(model_log, "nb3", "base predictors, log HIN feet", nb3, game_panel_tp, "decreased 0.0005663 in RMSE from base")
 
 # using all three transformed variables 
-nb4 <- crashes ~ time_period + district +
+nb4 <- crashes ~ time_period + district + dist_linc_mi +
   I(dist_linc_mi^2) + mean_temp +  log1p(liquor_hex) + log1p(hin2020_ft) +
   offset(log(n_dates * period_hours))
 
@@ -1143,14 +1151,14 @@ model_log <- log_model(model_log, "nb4", "base predictors + three transformed va
 # quadratic temperature term
 # crash counts might be lower at moderate temperatures and higher at both colder and hotter temperatures
 
-nb5 <- crashes ~ time_period + district + I(dist_linc_mi^2) + I(mean_temp^2) +
+nb5 <- crashes ~ time_period + district + dist_linc_mi + mean_temp + I(mean_temp^2) +
   log1p(liquor_hex) + log1p(hin2020_ft) +
   offset(log(n_dates * period_hours))
 
 model_log <- log_model(model_log, "nb5", "base predictors + transformed var + quadratic temp term", nb5, game_panel_tp, "lowest RMSE so far")
 
 # adding wind
-nb6 <- crashes ~ time_period + district + dist_linc_mi + I(mean_temp^2) + mean_wind +
+nb6 <- crashes ~ time_period + district + dist_linc_mi + I(dist_linc_mi^2) + mean_temp + I(mean_temp^2) + mean_wind +
   log1p(liquor_hex) + log1p(hin2020_ft) +
   offset(log(n_dates * period_hours))
 
