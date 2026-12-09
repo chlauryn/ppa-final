@@ -986,7 +986,9 @@ hex_half %>%
   st_write("hexagons_predictors.geojson", delete_dsn = TRUE)
 ```
 
-## 6e. Fit negative binomial model
+## 6e. Fit base negative binomial model
+
+First need to mutate hour
 
 ```{r}
 game_panel_tp <- game_panel_tp %>%
@@ -999,20 +1001,6 @@ game_panel_tp <- game_panel_tp %>%
                                   TRUE                    ~ 21 - mean_kickoff_hour))
 
 summary(game_panel_tp$period_hours)   # should all be positive, no NAs
-
-m_nb <- MASS::glm.nb(crashes ~ time_period + district + dist_linc_mi + mean_temp +
-                       liquor_hex + hin2020_ft + offset(log(n_dates * period_hours)),
-                     data = game_panel_tp)
-summary(m_nb)
-
-library(MASS)
-
-m_nb <- glm.nb(crashes ~ time_period + district + dist_linc_mi + mean_temp +
-                 liquor_hex + hin2020_ft + offset(log(n_dates * period_hours)),
-               data = game_panel_tp)
-
-summary(m_nb)
-broom::tidy(m_nb, exponentiate = TRUE, conf.int = TRUE)
 ```
 
 ```{r}
@@ -1024,4 +1012,135 @@ game_panel_tp_sf <- hex_half %>%
   st_transform(4326)
 
 st_write(game_panel_tp_sf, "game_panel_timeperiod.geojson", delete_dsn = TRUE)
+```
+
+Define cross-validation using Leave One District Out
+
+```{r}
+# define check_na
+check_na <- function(formula, df) {
+  vars <- all.vars(formula)
+  bad <- vars[sapply(vars, function(v) any(is.na(df[[v]])))]
+  if (length(bad) > 0) {
+    stop("These variables have NAs: ", paste(bad, collapse = ", "),
+         ". Fill them or choose another variable (Rule 1).")
+  }
+}
+
+# one fold per game Sunday group
+game_panel_tp <- game_panel_tp %>%
+  mutate(game_grp = paste(crash_year, crash_month, sep = "-"))
+
+# LOGO RMSE: fit on all groups but one, predict the held-out group
+logo_rmse <- function(formula, data, group_col = "game_grp") {
+  df <- if (inherits(data, "sf")) st_drop_geometry(data) else data
+  check_na(formula, df)
+  groups <- unique(df[[group_col]])
+  fold_rmse <- sapply(groups, function(g) {
+    train <- df[df[[group_col]] != g, ]
+    test  <- df[df[[group_col]] == g, ]
+    m <- MASS::glm.nb(formula, data = train)
+    pred <- predict(m, newdata = test, type = "response")
+    sqrt(mean((test$crashes - pred)^2))
+  })
+  mean(fold_rmse)
+}
+
+# Each row's prediction from the fold where its group was held out
+logo_pred <- function(formula, data, group_col = "game_grp") {
+  df <- if (inherits(data, "sf")) st_drop_geometry(data) else data
+  check_na(formula, df)
+  pred <- rep(NA_real_, nrow(df))
+  for (g in unique(df[[group_col]])) {
+    idx <- df[[group_col]] == g
+    m <- MASS::glm.nb(formula, data = df[!idx, ])
+    pred[idx] <- predict(m, newdata = df[idx, ], type = "response")
+  }
+  pred
+}
+
+# MODEL LOG TIBBLE
+model_log <- tibble(
+  model   = character(),
+  added   = character(),
+  cv_rmse = numeric(),
+  notes   = character()
+)
+
+log_model <- function(log, name, added, formula, data, notes = "") {
+  bind_rows(log, tibble(model = name, added = added,
+                        cv_rmse = logo_rmse(formula, data), notes = notes))
+}
+```
+
+```{r}
+# BASE MODEL
+base_nb <- crashes ~ time_period + district + dist_linc_mi + mean_temp +
+  liquor_hex + hin2020_ft + offset(log(n_dates * period_hours))
+
+model_log <- log_model(model_log, "base_nb", "base predictors", base_nb, game_panel_tp)
+```
+
+```{r}
+model_log
+```
+
+## 6f. Transforming variables
+
+The negative binomial regression follows a log link equation where
+
+$log(expected~no.~of~crashes) = β_0 + β_1x_1 + ...$
+
+So we need to check
+
+1.  make sure the right variables are categorized
+2.  NO NEED NORMAL DISTRIBUTION
+3.  the relationship between the predictors and the log of observed count + c is linear
+
+INSERT STUFF HERE
+
+```{r}
+library(rlang)
+
+predictors_nb <- c("dist_linc_mi", "liquor_hex", "hin2020_ft")
+c0 <- 0.5   # small constant so zero-crash hexagons don't become log(0)
+
+hex_df <- game_panel_tp %>%
+  group_by(hex_id) %>%
+  summarise(crashes  = sum(crashes),
+            exposure = sum(n_dates * period_hours),
+            across(all_of(predictors_nb), first), .groups = "drop") %>%
+  mutate(log_rate = log((crashes + c0) / exposure))
+
+for (pred in predictors_nb) {
+  p <- ggplot(hex_df, aes(x = !!parse_expr(pred), y = log_rate)) +
+    geom_point(alpha = 0.4, color = "darkblue") +
+    geom_smooth(color = "red", se = FALSE) +
+    theme_minimal() +
+    labs(title = paste("log(crash rate + c) vs", pred),
+         x = pred, y = "log((crashes + 0.5) / exposure)")
+  print(p)
+}
+```
+
+- distance to Linc might need a squared term
+
+- liquor licenses might need log1p
+
+- HIN feet might need log1p
+
+## 6e. New nb equations
+
+```{r}
+# for example
+second_nb <- update(base_nb, . ~ . + log1p(dist_linc_mi))
+
+# 2. log it: this adds one row to model_log
+model_log <- log_model(model_log, "second_nb", "log distance to Linc", second_nb, game_panel_tp)
+model_log
+```
+
+```{r}
+model_log
+#model_log <- model_log[-1, ]
 ```
