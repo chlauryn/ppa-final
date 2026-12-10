@@ -1,8 +1,32 @@
 ---
 title: "Go Birds, No Swerves!"
 subtitle: "Using a Negative Binomial model to predict traffic crashes on Philadelphia Eagles game days"
-format: html
+
+format:
+  html:
+    code-fold: show
+    toc: true
+    toc-depth: 2
+    embed-resources: true
+execute:
+  warning: false
+  message: false
+freeze: false
 ---
+
+# Executive Summary
+
+**This tool was developed to aid traffic officers, police units, and ambulances in efficiently addressing parts of Philadelphia that need them most on Eagles game days.** Currently, game day traffic help is directed around Lincoln Financial Field and the stadium district. 
+
+**While the number of crashes on Eagles Sundays is slightly lower than any other Sunday, what changes is where the crashes occur.** On game days, a larger share of crashes take place mostly in Northeast and one part Southwest Philadelphia near the stadium. This may suggest that the risk of crashes on game days primarily comes from people driving to and from bars, watch parties at friends and families’ homes, not from fans going to and from the stadium. 
+
+The tool divides the city into small areas (hexagons) about half a mile across and estimates how many crashes to expect in each one on game day. The tool will use information the city can put in, the time of day, the weather forecast, the distance from the stadium, how many liquor licenses there are in the area, and proximity to the High Injury Network. The tool was tested using historical crash data from game days from 2011 to 2024. 
+
+**Neighborhoods in the Northeast may benefit the most,** since the current stadium focused traffic plan (\$30 million project to improve ramps and signage in South Philadelphia near the stadium) does not address North Philadelphia. This tool is a cheap and easy way to ensure all parts of Philadelphia are being served based on need. 
+
+**The main concern is that neighborhoods with more bars could see more police attention.** To prevent issues that may occur with heavily policed areas, implementing speed traps, street safety measures, and sobriety checkpoints could ensure people who are driving safely are not inconvenienced as much. 
+
+**The biggest limitation in the tool is the data behind it.** Public city crash records do not always list all the information this tool needs, like time of day or exact date, requiring the team to filter out data without that information. However, in collaboration with Pennsylvania Department of Transportation and local police units more accurate unreleased data could be used in the tool.  
 
 # Problem Statement: Crashes after football games
 
