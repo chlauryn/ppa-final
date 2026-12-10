@@ -1287,3 +1287,31 @@ model_log <- log_model(model_log, "final_model", "base predictors, log HIN feet"
 
 model_log
 ```
+
+## Statement of contribution
+
++------------------+--------------------------------------------------------------------------------------+
+| Group Member     | Responsibilities                                                                     |
++==================+======================================================================================+
+| Lauryn Chan      | - created the pipeline                                                               |
+|                  |                                                                                      |
+|                  | - downloaded and cleaned initial crash and nfl data                                  |
+|                  |                                                                                      |
+|                  | - LISA hotspots and Poisson distribution                                             |
+|                  |                                                                                      |
+|                  | - wrote Limitations                                                                  |
++------------------+--------------------------------------------------------------------------------------+
+| Carenna Thompson | - buffered Liquor licences                                                           |
+|                  |                                                                                      |
+|                  | - cleaned and assigned crashes to near the High Injury network                       |
+|                  |                                                                                      |
+|                  | - wrote executive summary, applications to the city, and outlined winners and losers |
++------------------+--------------------------------------------------------------------------------------+
+| Cindy Trac       | - cleaned and coded time and temperature of crash data                               |
+|                  |                                                                                      |
+|                  | - transformed and wrote the final model                                              |
+|                  |                                                                                      |
+|                  | - created final dashboard                                                            |
+|                  |                                                                                      |
+|                  | - designed and edited slideshow presentation                                         |
++------------------+--------------------------------------------------------------------------------------+
