@@ -22,15 +22,15 @@ The output is a model that predicts crashes per 0.5mi wide hexagonal grid cell o
 
 ## Pipeline
 
-| Step | Action                                                              |
-|----------------|--------------------------------------------------------|
-| 1    | Pull data                                                           |
-| 2    | Extract Eagles game days vs normal days                             |
-| 3    | Compare Eagle game days vs normal days                              |
-| 4    | LISA hotspots                                                       |
-| 5    | Add predictors for Poisson distribution                             |
-| 6    | Check relevance of Poisson distribution                             |
-| 7    | Fit poisson/negative binomial and aggregate to Police Service Areas |
+| Step | Action |
+|------------------|------------------------------------------------------|
+| 1 | Pull data |
+| 2 | Extract Eagles game days vs normal days |
+| 3 | Compare Eagle game days vs normal days |
+| 4 | Exploring hotspot |
+| 5 | Build predictors per Poisson fishnet hexagon |
+| 6 | Check relevance of Poisson distribution and fit Negative Binomial distribution insteasd |
+| 7 | Final model and discussion |
 
 # Setting Up Environment
 
@@ -46,7 +46,7 @@ Crash data is extracted for all the available years below and rows are binded to
 - 2018-2022
 - 2007-2017 (the table actually only starts in 2011)
 
-The overlapping years were removed.
+The overlapping years were removed to prevent duplicate entries. Crashes with no coordinate data were removed.
 
 ```{r}
 # CARTO FOR 2007-2017
@@ -119,11 +119,11 @@ crashes |>
   write_csv("philly_crashes_2007_2024.csv")
 ```
 
-RE-OPEN CSV
-
 ```{r}
 crashes <- read_csv("philly_crashes_2007_2024.csv")
 ```
+
+There are a total of 131,433 crashes.
 
 The collision type can be viewed here: <https://gis.penndot.pa.gov/gishub/crashZip/Crash_Data_Dictionary_2026.pdf>
 
@@ -153,20 +153,18 @@ The collision type can be viewed here: <https://gis.penndot.pa.gov/gishub/crashZ
 
 # 2. Extract Eagles Game Days vs. Normal Days
 
-The Eagles schedule was loaded using the package `nflreadr.`
+The Eagles schedule, alongside attendance, kickoff time, temperature and wind was loaded using the package `nflreadr.`
 
-- Game data with attendance is downloaded from:
-  - <https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv>
-  - Tiny Tuesday's NFL attendance data, scraped from Pro Football Reference: <https://raw.githubusercontent.com/rfordatascience/tidytuesday/master/data/2020/2020-02-04/attendance.csv>
+**Key issue:**
 
-**PennDOT hides specific crash dates. They only provide the day of the week and month that a crash happens in a certain year. We estimate whether the crash date was a game day by:**
+PennDOT hides specific crash dates. They only provide the day of the week and month that a crash happens in a certain year. We estimate whether the crash date was a game day by:
 
 1.  Extracting the calendar to list every date with its year, month and weekday. Game dates are flagged.
 2.  From the crash year, month, and weekday, the share of game dates is calculated as `date_status`
 
 - `flag_certain` is when the `share = 1`. This meane every possible date that the crash happened on was a game day.
 
-- `flag_ambiguous_mixed_cell` is when share is between 0 and 1. We cannot tell whether the crash that month was on a game day.
+- `flag_ambiguous_mixed_cell` is when share is between 0 and 1. We cannot tell whether the crash that month was on a game day. We will exclude these crashes from our dataset because it is unclear whether it happens on a game day or not.
 
 ```{r}
 crashes <- crashes |>
@@ -380,6 +378,8 @@ There are a total of 11 dates that are certainly game-days, resulting in 119,593
 
 # 3. Compare avg crashes for Eagle game days vs normal days
 
+We compare certain game Sundays with certain non-game Sundays so that the differences are not due to weekday traffic patterns.
+
 ```{r}
 crash_lvl <- crashes_games |>
   filter(date_status == "flag_certain", crash_year >= 2011) |>   # study period 2011-2024
@@ -395,7 +395,7 @@ crash_lvl <- crashes_games |>
 count(crash_lvl, game_day)
 ```
 
-There are a total of 687 crashes that happened during the 31 certain game days (2011-2024).
+There are a total of 687 crashes that happened during the 31 certain game days on Sundays (2011-2024).
 
 ```{r}
 group_rates <- crash_lvl |>
@@ -429,13 +429,11 @@ ggplot(sun, aes(crashes_per_day, fill = game_day)) +
   theme_minimal() + theme(legend.position = "top")
 ```
 
-There are actually less crashes on game days, but the difference is not statistically significant so we can't say game days change the citywide total in either direction.
+There are actually less crashes on game days (22.2 vs 25.4), but the difference is not statistically significant so we can't say game days change the citywide total in either direction.
 
-It would be more important to look where the crashes take place and if there is a difference between game days:
+It would be more important to look where the crashes take place and if there is a difference between game days and non game days
 
-## 3a. Where and when do game days differ?
-
-Citywide, game Sundays have fewer crashes, because people are home watching. The "mayhem" story is local and timed: around the stadium, and after the final whistle. The table splits crashes per Sunday by **time window** and by **distance to Lincoln Financial Field**. The map then asks a fairer question than a city-wide comparison: not "are there more crashes?" but "do crashes move on game days?"
+## 3a. Where do game days differ?
 
 ```{r}
 linc <- c(lon = -75.1675, lat = 39.9008)
@@ -559,6 +557,10 @@ ggplot() +
 ggsave("eagles_gameday_routes_map.png", width = 9, height = 9, dpi = 300)
 ```
 
+Broad Street, Pattison Avenue, Packer Avenue, I-95 and I-76 are the main routes into the stadium complex. Roosevelt Boulevard is added because it's the main corridor in the Northeast and known to be unsafe for drivers. Road lines come from the US Census TIGER files through the \`tigris\` package. These routes were added in the map for reference.
+
+**Observations:**
+
 The stadium itself is not the hotspot. The red outlined hexagons are mostly in the Northeast, plus one in Southwest Philly a couple of km west of the Linc. That points to people driving to watch parties, bars and homes, not to the game.
 
 **Adding the game-day routes:**
@@ -567,7 +569,7 @@ Broad Street, Pattison Avenue, Packer Avenue, I-95 and I-76 are the main routes 
 
 # 4. LISA hotspots
 
-We will just use a fishnet (hexagonal) size as 0.5 miles, which results in 756 cells.
+We will use a 0.5mile hexagonal grid, which results in 756 cells. Hexagons were used because every neighbor is the same distance away.
 
 ```{r}
 philly <- tigris::places("PA", year = 2023, progress_bar = FALSE) |>
@@ -767,7 +769,7 @@ ggsave("lisa_clusters_map.png", width = 8, height = 8, dpi = 300)
 
 **Predictors**
 
-They are tailored to conditions that PennDOT can use to predict crash locations in each hexagon (within their Police Service Area)
+They are selected based on what was available from our dataset. We only selected variables known **before kickoff**, so PennDOT can actually use the model on game day to predict crash locations in each hexagon (within their Police Service Area).
 
 - `dist_linc_mi`: miles from the hexagon centroid to Lincoln Financial Field
 - `hin2020_ft`: Whether the hexagon centroid is within 100ft of a High Indury Network (HIN) (binary)
@@ -789,15 +791,21 @@ c(mean = mean(fishnet$crashes_total), variance = var(fishnet$crashes_total))
 hist(fishnet$crashes_total)
 ```
 
-The variance is 3x bigger than the mean, hence there is overdispersion and we should fit a negative binomial regression.
+Crashes are counts (0, 1, 2) and mostly zero, so OLS regression is not appropriate.
+
+However the variance is 3x bigger than the mean, hence there is overdispersion and we should fit a negative binomial regression instead of a Poisson regression.
 
 # 6. Negative Binomial Regression
 
-On each fishnet grid, we calculate our predictors.
+On each fishnet hexagon grid, we calculate our predictors.
+
+Each row represents a hexagon faced with a certain condition leading to the number of crashes inside. The same hexagon might appear in multiple rows, but under different conditions (e.g. weather). Each hexagon contains the number of crashes that happened under that same condition.
+
+Only crashes that occured on a game day were included.
 
 ## 6a. Liquor licenses
 
-No. of liquor licenses within each 0.5mi hexagon
+No. of liquor licenses are counted within each 0.5mi hexagon. This is to measure the likelihood someone may be leaving from a Sports bar (and might be intoxicated). Unfortunately this was the best dataset we could extract as a proxy for sports bars.
 
 ```{r}
 library(knitr)
@@ -838,9 +846,11 @@ hex_half %>%
   head(10)
 ```
 
+The licenses are very skewed, with values ranging from 0 to 142 and the median being 1. The hexagon size is relatively small; in the future a buffer could be included to encapsulate all surrounding bars.
+
 ## 6b. Near Vision Zero network
 
-A binary output is produced whether the hexagon centroid is within a 100ft to a vision zero network (high injury network), which indicates how risky of an area it is to a crash.
+A binary output is produced whether the hexagon centroid is within a 100ft to a vision zero network (High Injury Network, `hin`), which indicates how risky of an area it is to a crash.
 
 ```{r}
 hin_2017 <- st_read("vision-zero/high_injury_network_2017.shp") %>%
@@ -879,21 +889,17 @@ hex_half %>%
   summarise(n_hex = n(), avg_crashes = mean(n_crashes), avg_hin_ft = mean(hin2020_ft))
 ```
 
-Each row is one hexagon with a specific condition. the same hexagon might appear with different conditions e.g. time of day\
-
 ## 6c. Others
 
 columns for
 
 - hour of day (THIS IS REMOVED BECAUSE A QUARTER OF RECORDS HAD NA. VALUES)
 
-- districts
+- `districts`: This is to encapsulate fixed effects that might be place-specific
 
-- weather
+- `weather`: We could not extract the exact known date of each crash, so it is approximated using the mean temperature and wind across all the possible dates the crash was on. It would determine driving conditions for the crash.
 
-- dist_linc_mi
-
-and also filter to just game days
+- `dist_linc_mi`: Distance to Lincoln Stadium, which might determine volume of cars on the road and hence congestion/potential for a crash.
 
 ```{r}
 # planning district for each hexagon (nearest district to its centroid)
@@ -995,7 +1001,7 @@ hex_half %>%
   st_write("hexagons_predictors.geojson", delete_dsn = TRUE)
 ```
 
-## 6e. Fit Base Negative Binomial Model
+## 6e. Base Negative Binomial Model
 
 First need to mutate hour to calculate when crash occurred on game day.
 
@@ -1023,9 +1029,13 @@ game_panel_tp_sf <- hex_half %>%
 st_write(game_panel_tp_sf, "game_panel_timeperiod.geojson", delete_dsn = TRUE)
 ```
 
-### Define cross-validation using Leave One District Out
+### Define cross-validation using Leave One Group Out
 
 Cross-validation is conducted to predict crash outcomes on a new game day, in the same neighborhood.
+
+We use Leave One Group Out cross-validation, where each group is one game month (e.g. Oct 2013). We train on 6 groups and predict the 7th, rotating through all 7 and reporting the average RMSE.
+
+This is to match the real function of the model which is to predict crashes on upcoming dates. It also avoids leakage that occurs in randomized 7-fold CV, where rows from the same date would be in both the training and test dataset.
 
 ```{r}
 # define check_na

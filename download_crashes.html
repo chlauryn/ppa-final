@@ -149,8 +149,8 @@ window.Quarto = {
 <h2 class="anchored" data-anchor-id="pipeline">Pipeline</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 22%">
-<col style="width: 77%">
+<col style="width: 25%">
+<col style="width: 75%">
 </colgroup>
 <thead>
 <tr class="header">
@@ -173,19 +173,19 @@ window.Quarto = {
 </tr>
 <tr class="even">
 <td>4</td>
-<td>LISA hotspots</td>
+<td>Exploring hotspot</td>
 </tr>
 <tr class="odd">
 <td>5</td>
-<td>Add predictors for Poisson distribution</td>
+<td>Build predictors per Poisson fishnet hexagon</td>
 </tr>
 <tr class="even">
 <td>6</td>
-<td>Check relevance of Poisson distribution</td>
+<td>Check relevance of Poisson distribution and fit Negative Binomial distribution insteasd</td>
 </tr>
 <tr class="odd">
 <td>7</td>
-<td>Fit poisson/negative binomial and aggregate to Police Service Areas</td>
+<td>Final model and discussion</td>
 </tr>
 </tbody>
 </table>
@@ -243,7 +243,7 @@ Attaching package: 'jsonlite'</code></pre>
 <li>2018-2022</li>
 <li>2007-2017 (the table actually only starts in 2011)</li>
 </ul>
-<p>The overlapping years were removed.</p>
+<p>The overlapping years were removed to prevent duplicate entries. Crashes with no coordinate data were removed.</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co"># CARTO FOR 2007-2017</span></span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>carto_get <span class="ot">&lt;-</span> <span class="cf">function</span>(sql) {</span>
@@ -342,7 +342,6 @@ cols(
 <span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_drop_geometry</span>() <span class="sc">|&gt;</span>               <span class="co"># lat/long are already kept as columns</span></span>
 <span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">write_csv</span>(<span class="st">"philly_crashes_2007_2024.csv"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<p>RE-OPEN CSV</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>crashes <span class="ot">&lt;-</span> <span class="fu">read_csv</span>(<span class="st">"philly_crashes_2007_2024.csv"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stderr">
@@ -356,6 +355,7 @@ dbl (21): crn, crash_year, crash_month, day_of_week, dec_lat, dec_long, dist...
 ℹ Specify the column types or set `show_col_types = FALSE` to quiet this message.</code></pre>
 </div>
 </div>
+<p>There are a total of 131,433 crashes.</p>
 <p>The collision type can be viewed here: <a href="https://gis.penndot.pa.gov/gishub/crashZip/Crash_Data_Dictionary_2026.pdf" class="uri">https://gis.penndot.pa.gov/gishub/crashZip/Crash_Data_Dictionary_2026.pdf</a></p>
 <ul>
 <li><p>0 – Non-collision</p></li>
@@ -374,22 +374,16 @@ dbl (21): crn, crash_year, crash_month, day_of_week, dec_lat, dec_long, dist...
 </section>
 <section id="extract-eagles-game-days-vs.-normal-days" class="level1">
 <h1>2. Extract Eagles Game Days vs.&nbsp;Normal Days</h1>
-<p>The Eagles schedule was loaded using the package <code>nflreadr.</code></p>
-<ul>
-<li>Game data with attendance is downloaded from:
-<ul>
-<li><a href="https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv" class="uri">https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv</a></li>
-<li>Tiny Tuesday’s NFL attendance data, scraped from Pro Football Reference: <a href="https://raw.githubusercontent.com/rfordatascience/tidytuesday/master/data/2020/2020-02-04/attendance.csv" class="uri">https://raw.githubusercontent.com/rfordatascience/tidytuesday/master/data/2020/2020-02-04/attendance.csv</a></li>
-</ul></li>
-</ul>
-<p><strong>PennDOT hides specific crash dates. They only provide the day of the week and month that a crash happens in a certain year. We estimate whether the crash date was a game day by:</strong></p>
+<p>The Eagles schedule, alongside attendance, kickoff time, temperature and wind was loaded using the package <code>nflreadr.</code></p>
+<p><strong>Key issue:</strong></p>
+<p>PennDOT hides specific crash dates. They only provide the day of the week and month that a crash happens in a certain year. We estimate whether the crash date was a game day by:</p>
 <ol type="1">
 <li>Extracting the calendar to list every date with its year, month and weekday. Game dates are flagged.</li>
 <li>From the crash year, month, and weekday, the share of game dates is calculated as <code>date_status</code></li>
 </ol>
 <ul>
 <li><p><code>flag_certain</code> is when the <code>share = 1</code>. This meane every possible date that the crash happened on was a game day.</p></li>
-<li><p><code>flag_ambiguous_mixed_cell</code> is when share is between 0 and 1. We cannot tell whether the crash that month was on a game day.</p></li>
+<li><p><code>flag_ambiguous_mixed_cell</code> is when share is between 0 and 1. We cannot tell whether the crash that month was on a game day. We will exclude these crashes from our dataset because it is unclear whether it happens on a game day or not.</p></li>
 </ul>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>crashes <span class="ot">&lt;-</span> crashes <span class="sc">|&gt;</span></span>
@@ -607,6 +601,7 @@ dbl (21): crn, crash_year, crash_month, day_of_week, dec_lat, dec_long, dist...
 </section>
 <section id="compare-avg-crashes-for-eagle-game-days-vs-normal-days" class="level1">
 <h1>3. Compare avg crashes for Eagle game days vs normal days</h1>
+<p>We compare certain game Sundays with certain non-game Sundays so that the differences are not due to weekday traffic patterns.</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>crash_lvl <span class="ot">&lt;-</span> crashes_games <span class="sc">|&gt;</span></span>
 <span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(date_status <span class="sc">==</span> <span class="st">"flag_certain"</span>, crash_year <span class="sc">&gt;=</span> <span class="dv">2011</span>) <span class="sc">|&gt;</span>   <span class="co"># study period 2011-2024</span></span>
@@ -628,7 +623,7 @@ dbl (21): crn, crash_year, crash_month, day_of_week, dec_lat, dec_long, dist...
 2 Game day        687</code></pre>
 </div>
 </div>
-<p>There are a total of 687 crashes that happened during the 31 certain game days (2011-2024).</p>
+<p>There are a total of 687 crashes that happened during the 31 certain game days on Sundays (2011-2024).</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>group_rates <span class="ot">&lt;-</span> crash_lvl <span class="sc">|&gt;</span></span>
 <span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">count</span>(crash_year, crash_month, day_of_week, n_dates, game_day, <span class="at">name =</span> <span class="st">"crashes"</span>) <span class="sc">|&gt;</span></span>
@@ -673,11 +668,10 @@ dbl (21): crn, crash_year, crash_month, day_of_week, dec_lat, dec_long, dist...
 </div>
 </div>
 </div>
-<p>There are actually less crashes on game days, but the difference is not statistically significant so we can’t say game days change the citywide total in either direction.</p>
-<p>It would be more important to look where the crashes take place and if there is a difference between game days:</p>
-<section id="a.-where-and-when-do-game-days-differ" class="level2">
-<h2 class="anchored" data-anchor-id="a.-where-and-when-do-game-days-differ">3a. Where and when do game days differ?</h2>
-<p>Citywide, game Sundays have fewer crashes, because people are home watching. The “mayhem” story is local and timed: around the stadium, and after the final whistle. The table splits crashes per Sunday by <strong>time window</strong> and by <strong>distance to Lincoln Financial Field</strong>. The map then asks a fairer question than a city-wide comparison: not “are there more crashes?” but “do crashes move on game days?”</p>
+<p>There are actually less crashes on game days (22.2 vs 25.4), but the difference is not statistically significant so we can’t say game days change the citywide total in either direction.</p>
+<p>It would be more important to look where the crashes take place and if there is a difference between game days and non game days</p>
+<section id="a.-where-do-game-days-differ" class="level2">
+<h2 class="anchored" data-anchor-id="a.-where-do-game-days-differ">3a. Where do game days differ?</h2>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb28"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>linc <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="at">lon =</span> <span class="sc">-</span><span class="fl">75.1675</span>, <span class="at">lat =</span> <span class="fl">39.9008</span>)</span>
 <span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a></span>
@@ -837,6 +831,8 @@ all geometries</code></pre>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb39"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="fu">ggsave</span>(<span class="st">"eagles_gameday_routes_map.png"</span>, <span class="at">width =</span> <span class="dv">9</span>, <span class="at">height =</span> <span class="dv">9</span>, <span class="at">dpi =</span> <span class="dv">300</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
+<p>Broad Street, Pattison Avenue, Packer Avenue, I-95 and I-76 are the main routes into the stadium complex. Roosevelt Boulevard is added because it’s the main corridor in the Northeast and known to be unsafe for drivers. Road lines come from the US Census TIGER files through the `tigris` package. These routes were added in the map for reference.</p>
+<p><strong>Observations:</strong></p>
 <p>The stadium itself is not the hotspot. The red outlined hexagons are mostly in the Northeast, plus one in Southwest Philly a couple of km west of the Linc. That points to people driving to watch parties, bars and homes, not to the game.</p>
 <p><strong>Adding the game-day routes:</strong></p>
 <p>Broad Street, Pattison Avenue, Packer Avenue, I-95 and I-76 are the main routes into the stadium complex. Roosevelt Boulevard is added because it’s the main corridor in the Northeast. Road lines come from the US Census TIGER files through the `tigris` package.</p>
@@ -844,7 +840,7 @@ all geometries</code></pre>
 </section>
 <section id="lisa-hotspots" class="level1">
 <h1>4. LISA hotspots</h1>
-<p>We will just use a fishnet (hexagonal) size as 0.5 miles, which results in 756 cells.</p>
+<p>We will use a 0.5mile hexagonal grid, which results in 756 cells. Hexagons were used because every neighbor is the same distance away.</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb40"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a>philly <span class="ot">&lt;-</span> tigris<span class="sc">::</span><span class="fu">places</span>(<span class="st">"PA"</span>, <span class="at">year =</span> <span class="dv">2023</span>, <span class="at">progress_bar =</span> <span class="cn">FALSE</span>) <span class="sc">|&gt;</span></span>
 <span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">filter</span>(NAME <span class="sc">==</span> <span class="st">"Philadelphia"</span>) <span class="sc">|&gt;</span></span>
@@ -1076,7 +1072,7 @@ repos='https://nowosad.github.io/drat/', type='source')`</code></pre>
 <li><code>crashes</code>: Number of crashes in a hexagonal grid for a specific condition on game day</li>
 </ul>
 <p><strong>Predictors</strong></p>
-<p>They are tailored to conditions that PennDOT can use to predict crash locations in each hexagon (within their Police Service Area)</p>
+<p>They are selected based on what was available from our dataset. We only selected variables known <strong>before kickoff</strong>, so PennDOT can actually use the model on game day to predict crash locations in each hexagon (within their Police Service Area).</p>
 <ul>
 <li><code>dist_linc_mi</code>: miles from the hexagon centroid to Lincoln Financial Field</li>
 <li><code>hin2020_ft</code>: Whether the hexagon centroid is within 100ft of a High Indury Network (HIN) (binary)</li>
@@ -1111,15 +1107,18 @@ repos='https://nowosad.github.io/drat/', type='source')`</code></pre>
 </div>
 </div>
 </div>
-<p>The variance is 3x bigger than the mean, hence there is overdispersion and we should fit a negative binomial regression.</p>
+<p>Crashes are counts (0, 1, 2) and mostly zero, so OLS regression is not appropriate.</p>
+<p>However the variance is 3x bigger than the mean, hence there is overdispersion and we should fit a negative binomial regression instead of a Poisson regression.</p>
 </section>
 </section>
 <section id="negative-binomial-regression" class="level1">
 <h1>6. Negative Binomial Regression</h1>
-<p>On each fishnet grid, we calculate our predictors.</p>
+<p>On each fishnet hexagon grid, we calculate our predictors.</p>
+<p>Each row represents a hexagon faced with a certain condition leading to the number of crashes inside. The same hexagon might appear in multiple rows, but under different conditions (e.g.&nbsp;weather). Each hexagon contains the number of crashes that happened under that same condition.</p>
+<p>Only crashes that occured on a game day were included.</p>
 <section id="a.-liquor-licenses" class="level2">
 <h2 class="anchored" data-anchor-id="a.-liquor-licenses">6a. Liquor licenses</h2>
-<p>No.&nbsp;of liquor licenses within each 0.5mi hexagon</p>
+<p>No.&nbsp;of liquor licenses are counted within each 0.5mi hexagon. This is to measure the likelihood someone may be leaving from a Sports bar (and might be intoxicated). Unfortunately this was the best dataset we could extract as a proxy for sports bars.</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb58"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb58-1"><a href="#cb58-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(knitr)</span>
 <span id="cb58-2"><a href="#cb58-2" aria-hidden="true" tabindex="-1"></a>licenses <span class="ot">&lt;-</span> <span class="fu">read.csv</span>(<span class="st">"PHL_PLCB_geocoded.csv"</span>)</span>
@@ -1211,10 +1210,11 @@ repos='https://nowosad.github.io/drat/', type='source')`</code></pre>
 10    223         35    Many (5+)        27</code></pre>
 </div>
 </div>
+<p>The licenses are very skewed, with values ranging from 0 to 142 and the median being 1. The hexagon size is relatively small; in the future a buffer could be included to encapsulate all surrounding bars.</p>
 </section>
 <section id="b.-near-vision-zero-network" class="level2">
 <h2 class="anchored" data-anchor-id="b.-near-vision-zero-network">6b. Near Vision Zero network</h2>
-<p>A binary output is produced whether the hexagon centroid is within a 100ft to a vision zero network (high injury network), which indicates how risky of an area it is to a crash.</p>
+<p>A binary output is produced whether the hexagon centroid is within a 100ft to a vision zero network (High Injury Network, <code>hin</code>), which indicates how risky of an area it is to a crash.</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb63"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb63-1"><a href="#cb63-1" aria-hidden="true" tabindex="-1"></a>hin_2017 <span class="ot">&lt;-</span> <span class="fu">st_read</span>(<span class="st">"vision-zero/high_injury_network_2017.shp"</span>) <span class="sc">%&gt;%</span></span>
 <span id="cb63-2"><a href="#cb63-2" aria-hidden="true" tabindex="-1"></a>  <span class="fu">st_transform</span>(<span class="dv">2272</span>) <span class="sc">%&gt;%</span> <span class="fu">filter</span>(<span class="sc">!</span><span class="fu">st_is_empty</span>(geometry))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -1290,19 +1290,16 @@ all geometries</code></pre>
 2 Yes          445       15.9       3520.</code></pre>
 </div>
 </div>
-<p>Each row is one hexagon with a specific condition. the same hexagon might appear with different conditions e.g.&nbsp;time of day<br>
-</p>
 </section>
 <section id="c.-others" class="level2">
 <h2 class="anchored" data-anchor-id="c.-others">6c. Others</h2>
 <p>columns for</p>
 <ul>
 <li><p>hour of day (THIS IS REMOVED BECAUSE A QUARTER OF RECORDS HAD NA. VALUES)</p></li>
-<li><p>districts</p></li>
-<li><p>weather</p></li>
-<li><p>dist_linc_mi</p></li>
+<li><p><code>districts</code>: This is to encapsulate fixed effects that might be place-specific</p></li>
+<li><p><code>weather</code>: We could not extract the exact known date of each crash, so it is approximated using the mean temperature and wind across all the possible dates the crash was on. It would determine driving conditions for the crash.</p></li>
+<li><p><code>dist_linc_mi</code>: Distance to Lincoln Stadium, which might determine volume of cars on the road and hence congestion/potential for a crash.</p></li>
 </ul>
-<p>and also filter to just game days</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb76"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb76-1"><a href="#cb76-1" aria-hidden="true" tabindex="-1"></a><span class="co"># planning district for each hexagon (nearest district to its centroid)</span></span>
 <span id="cb76-2"><a href="#cb76-2" aria-hidden="true" tabindex="-1"></a>districts <span class="ot">&lt;-</span> <span class="fu">st_read</span>(</span>
@@ -1436,8 +1433,8 @@ Writing 756 features with 11 fields and geometry type Polygon.</code></pre>
 </div>
 </div>
 </section>
-<section id="e.-fit-base-negative-binomial-model" class="level2">
-<h2 class="anchored" data-anchor-id="e.-fit-base-negative-binomial-model">6e. Fit Base Negative Binomial Model</h2>
+<section id="e.-base-negative-binomial-model" class="level2">
+<h2 class="anchored" data-anchor-id="e.-base-negative-binomial-model">6e. Base Negative Binomial Model</h2>
 <p>First need to mutate hour to calculate when crash occurred on game day.</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb90"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb90-1"><a href="#cb90-1" aria-hidden="true" tabindex="-1"></a>game_panel_tp <span class="ot">&lt;-</span> game_panel_tp <span class="sc">%&gt;%</span></span>
@@ -1471,9 +1468,11 @@ Writing layer `game_panel_timeperiod' to data source
 Writing 15876 features with 14 fields and geometry type Polygon.</code></pre>
 </div>
 </div>
-<section id="define-cross-validation-using-leave-one-district-out" class="level3">
-<h3 class="anchored" data-anchor-id="define-cross-validation-using-leave-one-district-out">Define cross-validation using Leave One District Out</h3>
+<section id="define-cross-validation-using-leave-one-group-out" class="level3">
+<h3 class="anchored" data-anchor-id="define-cross-validation-using-leave-one-group-out">Define cross-validation using Leave One Group Out</h3>
 <p>Cross-validation is conducted to predict crash outcomes on a new game day, in the same neighborhood.</p>
+<p>We use Leave One Group Out cross-validation, where each group is one game month (e.g.&nbsp;Oct 2013). We train on 6 groups and predict the 7th, rotating through all 7 and reporting the average RMSE.</p>
+<p>This is to match the real function of the model which is to predict crashes on upcoming dates. It also avoids leakage that occurs in randomized 7-fold CV, where rows from the same date would be in both the training and test dataset.</p>
 <div class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb94"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb94-1"><a href="#cb94-1" aria-hidden="true" tabindex="-1"></a><span class="co"># define check_na</span></span>
 <span id="cb94-2"><a href="#cb94-2" aria-hidden="true" tabindex="-1"></a>check_na <span class="ot">&lt;-</span> <span class="cf">function</span>(formula, df) {</span>
@@ -1560,113 +1559,64 @@ Writing 15876 features with 14 fields and geometry type Polygon.</code></pre>
 </ol>
 <p>INSERT STUFF HERE</p>
 <div class="cell">
-<<<<<<< HEAD
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb98"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb98-1"><a href="#cb98-1" aria-hidden="true" tabindex="-1"></a><span class="co"># squaring distance to Linc </span></span>
-<span id="cb98-2"><a href="#cb98-2" aria-hidden="true" tabindex="-1"></a>nb1 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span></span>
-<span id="cb98-3"><a href="#cb98-3" aria-hidden="true" tabindex="-1"></a>  <span class="fu">I</span>(dist_linc_mi<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> mean_temp <span class="sc">+</span> liquor_hex <span class="sc">+</span> hin2020_ft <span class="sc">+</span></span>
-<span id="cb98-4"><a href="#cb98-4" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
-<span id="cb98-5"><a href="#cb98-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb98-6"><a href="#cb98-6" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb1"</span>, <span class="st">"base predictors, square dist_linc_mi"</span>, nb1, game_panel_tp, <span class="st">"increased RMSE from base a tiny bit"</span>)</span>
-<span id="cb98-7"><a href="#cb98-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb98-8"><a href="#cb98-8" aria-hidden="true" tabindex="-1"></a><span class="co"># logging liquor licenses might need log1p</span></span>
-<span id="cb98-9"><a href="#cb98-9" aria-hidden="true" tabindex="-1"></a>nb2 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> dist_linc_mi <span class="sc">+</span> mean_temp <span class="sc">+</span></span>
-<span id="cb98-10"><a href="#cb98-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">log1p</span>(liquor_hex) <span class="sc">+</span> hin2020_ft <span class="sc">+</span></span>
-<span id="cb98-11"><a href="#cb98-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
-<span id="cb98-12"><a href="#cb98-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb98-13"><a href="#cb98-13" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb2"</span>, <span class="st">"base predictors, log liquor licenses"</span>, nb2, game_panel_tp, <span class="st">"increased a bit more than nb1"</span>)</span>
-<span id="cb98-14"><a href="#cb98-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb98-15"><a href="#cb98-15" aria-hidden="true" tabindex="-1"></a><span class="co"># logging HIN feet</span></span>
-<span id="cb98-16"><a href="#cb98-16" aria-hidden="true" tabindex="-1"></a>nb3 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> dist_linc_mi <span class="sc">+</span> mean_temp <span class="sc">+</span></span>
-<span id="cb98-17"><a href="#cb98-17" aria-hidden="true" tabindex="-1"></a>  liquor_hex <span class="sc">+</span> <span class="fu">log1p</span>(hin2020_ft) <span class="sc">+</span></span>
-<span id="cb98-18"><a href="#cb98-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
-<span id="cb98-19"><a href="#cb98-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb98-20"><a href="#cb98-20" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb3"</span>, <span class="st">"base predictors, log HIN feet"</span>, nb3, game_panel_tp, <span class="st">"decreased 0.0005663 in RMSE from base"</span>)</span>
-<span id="cb98-21"><a href="#cb98-21" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb98-22"><a href="#cb98-22" aria-hidden="true" tabindex="-1"></a><span class="co"># using all three transformed variables </span></span>
-<span id="cb98-23"><a href="#cb98-23" aria-hidden="true" tabindex="-1"></a>nb4 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span></span>
-<span id="cb98-24"><a href="#cb98-24" aria-hidden="true" tabindex="-1"></a>  <span class="fu">I</span>(dist_linc_mi<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> mean_temp <span class="sc">+</span>  <span class="fu">log1p</span>(liquor_hex) <span class="sc">+</span> <span class="fu">log1p</span>(hin2020_ft) <span class="sc">+</span></span>
-<span id="cb98-25"><a href="#cb98-25" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
-<span id="cb98-26"><a href="#cb98-26" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb98-27"><a href="#cb98-27" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb4"</span>, <span class="st">"base predictors + three transformed var"</span>, nb4, game_panel_tp, <span class="st">"decreased in RMSE from base"</span>)</span>
-<span id="cb98-28"><a href="#cb98-28" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb98-29"><a href="#cb98-29" aria-hidden="true" tabindex="-1"></a><span class="co"># quadratic temperature term</span></span>
-<span id="cb98-30"><a href="#cb98-30" aria-hidden="true" tabindex="-1"></a><span class="co"># crash counts might be lower at moderate temperatures and higher at both colder and hotter temperatures</span></span>
-<span id="cb98-31"><a href="#cb98-31" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb98-32"><a href="#cb98-32" aria-hidden="true" tabindex="-1"></a>nb5 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> <span class="fu">I</span>(dist_linc_mi<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> <span class="fu">I</span>(mean_temp<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span></span>
-<span id="cb98-33"><a href="#cb98-33" aria-hidden="true" tabindex="-1"></a>  <span class="fu">log1p</span>(liquor_hex) <span class="sc">+</span> <span class="fu">log1p</span>(hin2020_ft) <span class="sc">+</span></span>
-<span id="cb98-34"><a href="#cb98-34" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
-<span id="cb98-35"><a href="#cb98-35" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb98-36"><a href="#cb98-36" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb5"</span>, <span class="st">"base predictors + transformed var + quadratic temp term"</span>, nb5, game_panel_tp, <span class="st">"lowest RMSE so far"</span>)</span>
-<span id="cb98-37"><a href="#cb98-37" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb98-38"><a href="#cb98-38" aria-hidden="true" tabindex="-1"></a><span class="co"># adding wind</span></span>
-<span id="cb98-39"><a href="#cb98-39" aria-hidden="true" tabindex="-1"></a>nb6 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> dist_linc_mi <span class="sc">+</span> <span class="fu">I</span>(mean_temp<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> mean_wind <span class="sc">+</span></span>
-<span id="cb98-40"><a href="#cb98-40" aria-hidden="true" tabindex="-1"></a>  <span class="fu">log1p</span>(liquor_hex) <span class="sc">+</span> <span class="fu">log1p</span>(hin2020_ft) <span class="sc">+</span></span>
-<span id="cb98-41"><a href="#cb98-41" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
-<span id="cb98-42"><a href="#cb98-42" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb98-43"><a href="#cb98-43" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb6"</span>, <span class="st">"+ wind"</span>, nb6, game_panel_tp, <span class="st">""</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</div>
-<div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb99"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb99-1"><a href="#cb99-1" aria-hidden="true" tabindex="-1"></a>model_log</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-=======
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb95"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb95-1"><a href="#cb95-1" aria-hidden="true" tabindex="-1"></a><span class="co"># factorizing district and time_period since they are categories. </span></span>
-<span id="cb95-2"><a href="#cb95-2" aria-hidden="true" tabindex="-1"></a><span class="co"># we don't want to </span></span>
-<span id="cb95-3"><a href="#cb95-3" aria-hidden="true" tabindex="-1"></a>game_panel_tp <span class="ot">&lt;-</span> game_panel_tp <span class="sc">|&gt;</span></span>
-<span id="cb95-4"><a href="#cb95-4" aria-hidden="true" tabindex="-1"></a>  dplyr<span class="sc">::</span><span class="fu">mutate</span>(</span>
-<span id="cb95-5"><a href="#cb95-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">district =</span> <span class="fu">factor</span>(district),</span>
-<span id="cb95-6"><a href="#cb95-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">time_period =</span> <span class="fu">factor</span>(time_period),</span>
-<span id="cb95-7"><a href="#cb95-7" aria-hidden="true" tabindex="-1"></a>  )</span>
-<span id="cb95-8"><a href="#cb95-8" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb95-9"><a href="#cb95-9" aria-hidden="true" tabindex="-1"></a><span class="co"># squaring distance to Linc </span></span>
-<span id="cb95-10"><a href="#cb95-10" aria-hidden="true" tabindex="-1"></a>nb1 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> dist_linc_mi <span class="sc">+</span></span>
-<span id="cb95-11"><a href="#cb95-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">I</span>(dist_linc_mi<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> mean_temp <span class="sc">+</span> liquor_hex <span class="sc">+</span> hin2020_ft <span class="sc">+</span></span>
-<span id="cb95-12"><a href="#cb95-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
-<span id="cb95-13"><a href="#cb95-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb95-14"><a href="#cb95-14" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb1"</span>, <span class="st">"base predictors, square dist_linc_mi"</span>, nb1, game_panel_tp, <span class="st">"increased RMSE from base a tiny bit"</span>)</span>
-<span id="cb95-15"><a href="#cb95-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb95-16"><a href="#cb95-16" aria-hidden="true" tabindex="-1"></a><span class="co"># logging liquor licenses might need log1p</span></span>
-<span id="cb95-17"><a href="#cb95-17" aria-hidden="true" tabindex="-1"></a>nb2 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> dist_linc_mi <span class="sc">+</span> mean_temp <span class="sc">+</span></span>
-<span id="cb95-18"><a href="#cb95-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">log1p</span>(liquor_hex) <span class="sc">+</span> hin2020_ft <span class="sc">+</span></span>
-<span id="cb95-19"><a href="#cb95-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
-<span id="cb95-20"><a href="#cb95-20" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb95-21"><a href="#cb95-21" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb2"</span>, <span class="st">"base predictors, log liquor licenses"</span>, nb2, game_panel_tp, <span class="st">"increased a bit more than nb1"</span>)</span>
-<span id="cb95-22"><a href="#cb95-22" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb95-23"><a href="#cb95-23" aria-hidden="true" tabindex="-1"></a><span class="co"># logging HIN feet</span></span>
-<span id="cb95-24"><a href="#cb95-24" aria-hidden="true" tabindex="-1"></a>nb3 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> dist_linc_mi <span class="sc">+</span> mean_temp <span class="sc">+</span></span>
-<span id="cb95-25"><a href="#cb95-25" aria-hidden="true" tabindex="-1"></a>  liquor_hex <span class="sc">+</span> <span class="fu">log1p</span>(hin2020_ft) <span class="sc">+</span></span>
-<span id="cb95-26"><a href="#cb95-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
-<span id="cb95-27"><a href="#cb95-27" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb95-28"><a href="#cb95-28" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb3"</span>, <span class="st">"base predictors, log HIN feet"</span>, nb3, game_panel_tp, <span class="st">"decreased 0.0005663 in RMSE from base"</span>)</span>
-<span id="cb95-29"><a href="#cb95-29" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb95-30"><a href="#cb95-30" aria-hidden="true" tabindex="-1"></a><span class="co"># using all three transformed variables </span></span>
-<span id="cb95-31"><a href="#cb95-31" aria-hidden="true" tabindex="-1"></a>nb4 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> dist_linc_mi <span class="sc">+</span></span>
-<span id="cb95-32"><a href="#cb95-32" aria-hidden="true" tabindex="-1"></a>  <span class="fu">I</span>(dist_linc_mi<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> mean_temp <span class="sc">+</span>  <span class="fu">log1p</span>(liquor_hex) <span class="sc">+</span> <span class="fu">log1p</span>(hin2020_ft) <span class="sc">+</span></span>
-<span id="cb95-33"><a href="#cb95-33" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
-<span id="cb95-34"><a href="#cb95-34" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb95-35"><a href="#cb95-35" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb4"</span>, <span class="st">"base predictors + three transformed var"</span>, nb4, game_panel_tp, <span class="st">"decreased in RMSE from base"</span>)</span>
-<span id="cb95-36"><a href="#cb95-36" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb95-37"><a href="#cb95-37" aria-hidden="true" tabindex="-1"></a><span class="co"># quadratic temperature term</span></span>
-<span id="cb95-38"><a href="#cb95-38" aria-hidden="true" tabindex="-1"></a><span class="co"># crash counts might be lower at moderate temperatures and higher at both colder and hotter temperatures</span></span>
-<span id="cb95-39"><a href="#cb95-39" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb95-40"><a href="#cb95-40" aria-hidden="true" tabindex="-1"></a>nb5 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> dist_linc_mi <span class="sc">+</span> mean_temp <span class="sc">+</span> <span class="fu">I</span>(mean_temp<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span></span>
-<span id="cb95-41"><a href="#cb95-41" aria-hidden="true" tabindex="-1"></a>  <span class="fu">log1p</span>(liquor_hex) <span class="sc">+</span> <span class="fu">log1p</span>(hin2020_ft) <span class="sc">+</span></span>
-<span id="cb95-42"><a href="#cb95-42" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
-<span id="cb95-43"><a href="#cb95-43" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb95-44"><a href="#cb95-44" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb5"</span>, <span class="st">"base predictors + transformed var + quadratic temp term"</span>, nb5, game_panel_tp, <span class="st">"lowest RMSE so far"</span>)</span>
-<span id="cb95-45"><a href="#cb95-45" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb95-46"><a href="#cb95-46" aria-hidden="true" tabindex="-1"></a><span class="co"># adding wind</span></span>
-<span id="cb95-47"><a href="#cb95-47" aria-hidden="true" tabindex="-1"></a>nb6 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> dist_linc_mi <span class="sc">+</span> <span class="fu">I</span>(dist_linc_mi<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> mean_temp <span class="sc">+</span> <span class="fu">I</span>(mean_temp<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> mean_wind <span class="sc">+</span></span>
-<span id="cb95-48"><a href="#cb95-48" aria-hidden="true" tabindex="-1"></a>  <span class="fu">log1p</span>(liquor_hex) <span class="sc">+</span> <span class="fu">log1p</span>(hin2020_ft) <span class="sc">+</span></span>
-<span id="cb95-49"><a href="#cb95-49" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
-<span id="cb95-50"><a href="#cb95-50" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb95-51"><a href="#cb95-51" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb6"</span>, <span class="st">"+ wind"</span>, nb6, game_panel_tp, <span class="st">""</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb98"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb98-1"><a href="#cb98-1" aria-hidden="true" tabindex="-1"></a><span class="co"># factorizing district and time_period since they are categories. </span></span>
+<span id="cb98-2"><a href="#cb98-2" aria-hidden="true" tabindex="-1"></a><span class="co"># we don't want to </span></span>
+<span id="cb98-3"><a href="#cb98-3" aria-hidden="true" tabindex="-1"></a>game_panel_tp <span class="ot">&lt;-</span> game_panel_tp <span class="sc">|&gt;</span></span>
+<span id="cb98-4"><a href="#cb98-4" aria-hidden="true" tabindex="-1"></a>  dplyr<span class="sc">::</span><span class="fu">mutate</span>(</span>
+<span id="cb98-5"><a href="#cb98-5" aria-hidden="true" tabindex="-1"></a>    <span class="at">district =</span> <span class="fu">factor</span>(district),</span>
+<span id="cb98-6"><a href="#cb98-6" aria-hidden="true" tabindex="-1"></a>    <span class="at">time_period =</span> <span class="fu">factor</span>(time_period),</span>
+<span id="cb98-7"><a href="#cb98-7" aria-hidden="true" tabindex="-1"></a>  )</span>
+<span id="cb98-8"><a href="#cb98-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb98-9"><a href="#cb98-9" aria-hidden="true" tabindex="-1"></a><span class="co"># squaring distance to Linc </span></span>
+<span id="cb98-10"><a href="#cb98-10" aria-hidden="true" tabindex="-1"></a>nb1 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> dist_linc_mi <span class="sc">+</span></span>
+<span id="cb98-11"><a href="#cb98-11" aria-hidden="true" tabindex="-1"></a>  <span class="fu">I</span>(dist_linc_mi<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> mean_temp <span class="sc">+</span> liquor_hex <span class="sc">+</span> hin2020_ft <span class="sc">+</span></span>
+<span id="cb98-12"><a href="#cb98-12" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
+<span id="cb98-13"><a href="#cb98-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb98-14"><a href="#cb98-14" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb1"</span>, <span class="st">"base predictors, square dist_linc_mi"</span>, nb1, game_panel_tp, <span class="st">"increased RMSE from base a tiny bit"</span>)</span>
+<span id="cb98-15"><a href="#cb98-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb98-16"><a href="#cb98-16" aria-hidden="true" tabindex="-1"></a><span class="co"># logging liquor licenses might need log1p</span></span>
+<span id="cb98-17"><a href="#cb98-17" aria-hidden="true" tabindex="-1"></a>nb2 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> dist_linc_mi <span class="sc">+</span> mean_temp <span class="sc">+</span></span>
+<span id="cb98-18"><a href="#cb98-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">log1p</span>(liquor_hex) <span class="sc">+</span> hin2020_ft <span class="sc">+</span></span>
+<span id="cb98-19"><a href="#cb98-19" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
+<span id="cb98-20"><a href="#cb98-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb98-21"><a href="#cb98-21" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb2"</span>, <span class="st">"base predictors, log liquor licenses"</span>, nb2, game_panel_tp, <span class="st">"increased a bit more than nb1"</span>)</span>
+<span id="cb98-22"><a href="#cb98-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb98-23"><a href="#cb98-23" aria-hidden="true" tabindex="-1"></a><span class="co"># logging HIN feet</span></span>
+<span id="cb98-24"><a href="#cb98-24" aria-hidden="true" tabindex="-1"></a>nb3 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> dist_linc_mi <span class="sc">+</span> mean_temp <span class="sc">+</span></span>
+<span id="cb98-25"><a href="#cb98-25" aria-hidden="true" tabindex="-1"></a>  liquor_hex <span class="sc">+</span> <span class="fu">log1p</span>(hin2020_ft) <span class="sc">+</span></span>
+<span id="cb98-26"><a href="#cb98-26" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
+<span id="cb98-27"><a href="#cb98-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb98-28"><a href="#cb98-28" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb3"</span>, <span class="st">"base predictors, log HIN feet"</span>, nb3, game_panel_tp, <span class="st">"decreased 0.0005663 in RMSE from base"</span>)</span>
+<span id="cb98-29"><a href="#cb98-29" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb98-30"><a href="#cb98-30" aria-hidden="true" tabindex="-1"></a><span class="co"># using all three transformed variables </span></span>
+<span id="cb98-31"><a href="#cb98-31" aria-hidden="true" tabindex="-1"></a>nb4 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> dist_linc_mi <span class="sc">+</span></span>
+<span id="cb98-32"><a href="#cb98-32" aria-hidden="true" tabindex="-1"></a>  <span class="fu">I</span>(dist_linc_mi<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> mean_temp <span class="sc">+</span>  <span class="fu">log1p</span>(liquor_hex) <span class="sc">+</span> <span class="fu">log1p</span>(hin2020_ft) <span class="sc">+</span></span>
+<span id="cb98-33"><a href="#cb98-33" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
+<span id="cb98-34"><a href="#cb98-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb98-35"><a href="#cb98-35" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb4"</span>, <span class="st">"base predictors + three transformed var"</span>, nb4, game_panel_tp, <span class="st">"decreased in RMSE from base"</span>)</span>
+<span id="cb98-36"><a href="#cb98-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb98-37"><a href="#cb98-37" aria-hidden="true" tabindex="-1"></a><span class="co"># quadratic temperature term</span></span>
+<span id="cb98-38"><a href="#cb98-38" aria-hidden="true" tabindex="-1"></a><span class="co"># crash counts might be lower at moderate temperatures and higher at both colder and hotter temperatures</span></span>
+<span id="cb98-39"><a href="#cb98-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb98-40"><a href="#cb98-40" aria-hidden="true" tabindex="-1"></a>nb5 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> dist_linc_mi <span class="sc">+</span> mean_temp <span class="sc">+</span> <span class="fu">I</span>(mean_temp<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span></span>
+<span id="cb98-41"><a href="#cb98-41" aria-hidden="true" tabindex="-1"></a>  <span class="fu">log1p</span>(liquor_hex) <span class="sc">+</span> <span class="fu">log1p</span>(hin2020_ft) <span class="sc">+</span></span>
+<span id="cb98-42"><a href="#cb98-42" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
+<span id="cb98-43"><a href="#cb98-43" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb98-44"><a href="#cb98-44" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb5"</span>, <span class="st">"base predictors + transformed var + quadratic temp term"</span>, nb5, game_panel_tp, <span class="st">"lowest RMSE so far"</span>)</span>
+<span id="cb98-45"><a href="#cb98-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb98-46"><a href="#cb98-46" aria-hidden="true" tabindex="-1"></a><span class="co"># adding wind</span></span>
+<span id="cb98-47"><a href="#cb98-47" aria-hidden="true" tabindex="-1"></a>nb6 <span class="ot">&lt;-</span> crashes <span class="sc">~</span> time_period <span class="sc">+</span> district <span class="sc">+</span> dist_linc_mi <span class="sc">+</span> <span class="fu">I</span>(dist_linc_mi<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> mean_temp <span class="sc">+</span> <span class="fu">I</span>(mean_temp<span class="sc">^</span><span class="dv">2</span>) <span class="sc">+</span> mean_wind <span class="sc">+</span></span>
+<span id="cb98-48"><a href="#cb98-48" aria-hidden="true" tabindex="-1"></a>  <span class="fu">log1p</span>(liquor_hex) <span class="sc">+</span> <span class="fu">log1p</span>(hin2020_ft) <span class="sc">+</span></span>
+<span id="cb98-49"><a href="#cb98-49" aria-hidden="true" tabindex="-1"></a>  <span class="fu">offset</span>(<span class="fu">log</span>(n_dates <span class="sc">*</span> period_hours))</span>
+<span id="cb98-50"><a href="#cb98-50" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb98-51"><a href="#cb98-51" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"nb6"</span>, <span class="st">"+ wind"</span>, nb6, game_panel_tp, <span class="st">""</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stderr">
 <pre><code>Warning: glm.fit: fitted rates numerically 0 occurred
 Warning: glm.fit: fitted rates numerically 0 occurred</code></pre>
 </div>
 </div>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb97"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb97-1"><a href="#cb97-1" aria-hidden="true" tabindex="-1"></a>model_log</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
->>>>>>> 93c6c4557fc3486b7aa47a5aed0b46ac7faa21f7
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb100"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb100-1"><a href="#cb100-1" aria-hidden="true" tabindex="-1"></a>model_log</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 7 × 4
   model   added                                                    cv_rmse notes
@@ -1679,17 +1629,10 @@ Warning: glm.fit: fitted rates numerically 0 occurred</code></pre>
 6 nb5     base predictors + transformed var + quadratic temp term 3.77e+13 "low…
 7 nb6     + wind                                                  1.27e+77 ""   </code></pre>
 </div>
-<<<<<<< HEAD
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb101"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb101-1"><a href="#cb101-1" aria-hidden="true" tabindex="-1"></a><span class="co">#model_log &lt;- list()</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb102"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb102-1"><a href="#cb102-1" aria-hidden="true" tabindex="-1"></a><span class="co">#model_log &lt;- list()</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb102"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb102-1"><a href="#cb102-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(rlang)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-=======
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb99"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb99-1"><a href="#cb99-1" aria-hidden="true" tabindex="-1"></a><span class="co">#model_log &lt;- list()</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</div>
-<div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb100"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb100-1"><a href="#cb100-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(rlang)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
->>>>>>> 93c6c4557fc3486b7aa47a5aed0b46ac7faa21f7
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb103"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb103-1"><a href="#cb103-1" aria-hidden="true" tabindex="-1"></a><span class="fu">library</span>(rlang)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stderr">
 <pre><code>
 Attaching package: 'rlang'</code></pre>
@@ -1705,47 +1648,25 @@ Attaching package: 'rlang'</code></pre>
     flatten, flatten_chr, flatten_dbl, flatten_int, flatten_lgl,
     flatten_raw, invoke, splice</code></pre>
 </div>
-<<<<<<< HEAD
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb106"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb106-1"><a href="#cb106-1" aria-hidden="true" tabindex="-1"></a>predictors_nb <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"dist_linc_mi"</span>, <span class="st">"liquor_hex"</span>, <span class="st">"hin2020_ft"</span>)</span>
-<span id="cb106-2"><a href="#cb106-2" aria-hidden="true" tabindex="-1"></a>c0 <span class="ot">&lt;-</span> <span class="fl">0.5</span>   <span class="co"># small constant so zero-crash hexagons don't become log(0)</span></span>
-<span id="cb106-3"><a href="#cb106-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb106-4"><a href="#cb106-4" aria-hidden="true" tabindex="-1"></a>hex_df <span class="ot">&lt;-</span> game_panel_tp <span class="sc">%&gt;%</span></span>
-<span id="cb106-5"><a href="#cb106-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(hex_id) <span class="sc">%&gt;%</span></span>
-<span id="cb106-6"><a href="#cb106-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">crashes  =</span> <span class="fu">sum</span>(crashes),</span>
-<span id="cb106-7"><a href="#cb106-7" aria-hidden="true" tabindex="-1"></a>            <span class="at">exposure =</span> <span class="fu">sum</span>(n_dates <span class="sc">*</span> period_hours),</span>
-<span id="cb106-8"><a href="#cb106-8" aria-hidden="true" tabindex="-1"></a>            <span class="fu">across</span>(<span class="fu">all_of</span>(predictors_nb), first), <span class="at">.groups =</span> <span class="st">"drop"</span>) <span class="sc">%&gt;%</span></span>
-<span id="cb106-9"><a href="#cb106-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">log_rate =</span> <span class="fu">log</span>((crashes <span class="sc">+</span> c0) <span class="sc">/</span> exposure))</span>
-<span id="cb106-10"><a href="#cb106-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb106-11"><a href="#cb106-11" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (pred <span class="cf">in</span> predictors_nb) {</span>
-<span id="cb106-12"><a href="#cb106-12" aria-hidden="true" tabindex="-1"></a>  p <span class="ot">&lt;-</span> <span class="fu">ggplot</span>(hex_df, <span class="fu">aes</span>(<span class="at">x =</span> <span class="sc">!!</span><span class="fu">parse_expr</span>(pred), <span class="at">y =</span> log_rate)) <span class="sc">+</span></span>
-<span id="cb106-13"><a href="#cb106-13" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_point</span>(<span class="at">alpha =</span> <span class="fl">0.4</span>, <span class="at">color =</span> <span class="st">"darkblue"</span>) <span class="sc">+</span></span>
-<span id="cb106-14"><a href="#cb106-14" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_smooth</span>(<span class="at">color =</span> <span class="st">"red"</span>, <span class="at">se =</span> <span class="cn">FALSE</span>) <span class="sc">+</span></span>
-<span id="cb106-15"><a href="#cb106-15" aria-hidden="true" tabindex="-1"></a>    <span class="fu">theme_minimal</span>() <span class="sc">+</span></span>
-<span id="cb106-16"><a href="#cb106-16" aria-hidden="true" tabindex="-1"></a>    <span class="fu">labs</span>(<span class="at">title =</span> <span class="fu">paste</span>(<span class="st">"log(crash rate + c) vs"</span>, pred),</span>
-<span id="cb106-17"><a href="#cb106-17" aria-hidden="true" tabindex="-1"></a>         <span class="at">x =</span> pred, <span class="at">y =</span> <span class="st">"log((crashes + 0.5) / exposure)"</span>)</span>
-<span id="cb106-18"><a href="#cb106-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">print</span>(p)</span>
-<span id="cb106-19"><a href="#cb106-19" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-=======
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb104"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb104-1"><a href="#cb104-1" aria-hidden="true" tabindex="-1"></a>predictors_nb <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"dist_linc_mi"</span>, <span class="st">"liquor_hex"</span>, <span class="st">"hin2020_ft"</span>)</span>
-<span id="cb104-2"><a href="#cb104-2" aria-hidden="true" tabindex="-1"></a>c0 <span class="ot">&lt;-</span> <span class="fl">0.5</span>   <span class="co"># small constant so zero-crash hexagons don't become log(0)</span></span>
-<span id="cb104-3"><a href="#cb104-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb104-4"><a href="#cb104-4" aria-hidden="true" tabindex="-1"></a>hex_df <span class="ot">&lt;-</span> game_panel_tp <span class="sc">%&gt;%</span></span>
-<span id="cb104-5"><a href="#cb104-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(hex_id) <span class="sc">%&gt;%</span></span>
-<span id="cb104-6"><a href="#cb104-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">crashes  =</span> <span class="fu">sum</span>(crashes),</span>
-<span id="cb104-7"><a href="#cb104-7" aria-hidden="true" tabindex="-1"></a>            <span class="at">exposure =</span> <span class="fu">sum</span>(n_dates <span class="sc">*</span> period_hours),</span>
-<span id="cb104-8"><a href="#cb104-8" aria-hidden="true" tabindex="-1"></a>            <span class="fu">across</span>(<span class="fu">all_of</span>(predictors_nb), first), <span class="at">.groups =</span> <span class="st">"drop"</span>) <span class="sc">%&gt;%</span></span>
-<span id="cb104-9"><a href="#cb104-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">log_rate =</span> <span class="fu">log</span>((crashes <span class="sc">+</span> c0) <span class="sc">/</span> exposure))</span>
-<span id="cb104-10"><a href="#cb104-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb104-11"><a href="#cb104-11" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (pred <span class="cf">in</span> predictors_nb) {</span>
-<span id="cb104-12"><a href="#cb104-12" aria-hidden="true" tabindex="-1"></a>  p <span class="ot">&lt;-</span> <span class="fu">ggplot</span>(hex_df, <span class="fu">aes</span>(<span class="at">x =</span> <span class="sc">!!</span><span class="fu">parse_expr</span>(pred), <span class="at">y =</span> log_rate)) <span class="sc">+</span></span>
-<span id="cb104-13"><a href="#cb104-13" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_point</span>(<span class="at">alpha =</span> <span class="fl">0.4</span>, <span class="at">color =</span> <span class="st">"darkblue"</span>) <span class="sc">+</span></span>
-<span id="cb104-14"><a href="#cb104-14" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_smooth</span>(<span class="at">color =</span> <span class="st">"red"</span>, <span class="at">se =</span> <span class="cn">FALSE</span>) <span class="sc">+</span></span>
-<span id="cb104-15"><a href="#cb104-15" aria-hidden="true" tabindex="-1"></a>    <span class="fu">theme_minimal</span>() <span class="sc">+</span></span>
-<span id="cb104-16"><a href="#cb104-16" aria-hidden="true" tabindex="-1"></a>    <span class="fu">labs</span>(<span class="at">title =</span> <span class="fu">paste</span>(<span class="st">"log(crash rate + c) vs"</span>, pred),</span>
-<span id="cb104-17"><a href="#cb104-17" aria-hidden="true" tabindex="-1"></a>         <span class="at">x =</span> pred, <span class="at">y =</span> <span class="st">"log((crashes + 0.5) / exposure)"</span>)</span>
-<span id="cb104-18"><a href="#cb104-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">print</span>(p)</span>
-<span id="cb104-19"><a href="#cb104-19" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
->>>>>>> 93c6c4557fc3486b7aa47a5aed0b46ac7faa21f7
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb107"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb107-1"><a href="#cb107-1" aria-hidden="true" tabindex="-1"></a>predictors_nb <span class="ot">&lt;-</span> <span class="fu">c</span>(<span class="st">"dist_linc_mi"</span>, <span class="st">"liquor_hex"</span>, <span class="st">"hin2020_ft"</span>)</span>
+<span id="cb107-2"><a href="#cb107-2" aria-hidden="true" tabindex="-1"></a>c0 <span class="ot">&lt;-</span> <span class="fl">0.5</span>   <span class="co"># small constant so zero-crash hexagons don't become log(0)</span></span>
+<span id="cb107-3"><a href="#cb107-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb107-4"><a href="#cb107-4" aria-hidden="true" tabindex="-1"></a>hex_df <span class="ot">&lt;-</span> game_panel_tp <span class="sc">%&gt;%</span></span>
+<span id="cb107-5"><a href="#cb107-5" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(hex_id) <span class="sc">%&gt;%</span></span>
+<span id="cb107-6"><a href="#cb107-6" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">crashes  =</span> <span class="fu">sum</span>(crashes),</span>
+<span id="cb107-7"><a href="#cb107-7" aria-hidden="true" tabindex="-1"></a>            <span class="at">exposure =</span> <span class="fu">sum</span>(n_dates <span class="sc">*</span> period_hours),</span>
+<span id="cb107-8"><a href="#cb107-8" aria-hidden="true" tabindex="-1"></a>            <span class="fu">across</span>(<span class="fu">all_of</span>(predictors_nb), first), <span class="at">.groups =</span> <span class="st">"drop"</span>) <span class="sc">%&gt;%</span></span>
+<span id="cb107-9"><a href="#cb107-9" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mutate</span>(<span class="at">log_rate =</span> <span class="fu">log</span>((crashes <span class="sc">+</span> c0) <span class="sc">/</span> exposure))</span>
+<span id="cb107-10"><a href="#cb107-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb107-11"><a href="#cb107-11" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (pred <span class="cf">in</span> predictors_nb) {</span>
+<span id="cb107-12"><a href="#cb107-12" aria-hidden="true" tabindex="-1"></a>  p <span class="ot">&lt;-</span> <span class="fu">ggplot</span>(hex_df, <span class="fu">aes</span>(<span class="at">x =</span> <span class="sc">!!</span><span class="fu">parse_expr</span>(pred), <span class="at">y =</span> log_rate)) <span class="sc">+</span></span>
+<span id="cb107-13"><a href="#cb107-13" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_point</span>(<span class="at">alpha =</span> <span class="fl">0.4</span>, <span class="at">color =</span> <span class="st">"darkblue"</span>) <span class="sc">+</span></span>
+<span id="cb107-14"><a href="#cb107-14" aria-hidden="true" tabindex="-1"></a>    <span class="fu">geom_smooth</span>(<span class="at">color =</span> <span class="st">"red"</span>, <span class="at">se =</span> <span class="cn">FALSE</span>) <span class="sc">+</span></span>
+<span id="cb107-15"><a href="#cb107-15" aria-hidden="true" tabindex="-1"></a>    <span class="fu">theme_minimal</span>() <span class="sc">+</span></span>
+<span id="cb107-16"><a href="#cb107-16" aria-hidden="true" tabindex="-1"></a>    <span class="fu">labs</span>(<span class="at">title =</span> <span class="fu">paste</span>(<span class="st">"log(crash rate + c) vs"</span>, pred),</span>
+<span id="cb107-17"><a href="#cb107-17" aria-hidden="true" tabindex="-1"></a>         <span class="at">x =</span> pred, <span class="at">y =</span> <span class="st">"log((crashes + 0.5) / exposure)"</span>)</span>
+<span id="cb107-18"><a href="#cb107-18" aria-hidden="true" tabindex="-1"></a>  <span class="fu">print</span>(p)</span>
+<span id="cb107-19"><a href="#cb107-19" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stderr">
 <pre><code>`geom_smooth()` using method = 'loess' and formula = 'y ~ x'</code></pre>
 </div>
@@ -1786,21 +1707,12 @@ Attaching package: 'rlang'</code></pre>
 <section id="e.-new-nb-equations" class="level2">
 <h2 class="anchored" data-anchor-id="e.-new-nb-equations">6e. New nb equations</h2>
 <div class="cell">
-<<<<<<< HEAD
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb110"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb110-1"><a href="#cb110-1" aria-hidden="true" tabindex="-1"></a><span class="co"># for example</span></span>
-<span id="cb110-2"><a href="#cb110-2" aria-hidden="true" tabindex="-1"></a>second_nb <span class="ot">&lt;-</span> <span class="fu">update</span>(base_nb, . <span class="sc">~</span> . <span class="sc">+</span> <span class="fu">log1p</span>(dist_linc_mi))</span>
-<span id="cb110-3"><a href="#cb110-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb110-4"><a href="#cb110-4" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. log it: this adds one row to model_log</span></span>
-<span id="cb110-5"><a href="#cb110-5" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"second_nb"</span>, <span class="st">"log distance to Linc"</span>, second_nb, game_panel_tp)</span>
-<span id="cb110-6"><a href="#cb110-6" aria-hidden="true" tabindex="-1"></a>model_log</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-=======
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb108"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb108-1"><a href="#cb108-1" aria-hidden="true" tabindex="-1"></a><span class="co"># for example</span></span>
-<span id="cb108-2"><a href="#cb108-2" aria-hidden="true" tabindex="-1"></a>second_nb <span class="ot">&lt;-</span> <span class="fu">update</span>(base_nb, . <span class="sc">~</span> . <span class="sc">+</span> <span class="fu">log1p</span>(dist_linc_mi))</span>
-<span id="cb108-3"><a href="#cb108-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb108-4"><a href="#cb108-4" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. log it: this adds one row to model_log</span></span>
-<span id="cb108-5"><a href="#cb108-5" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"second_nb"</span>, <span class="st">"log distance to Linc"</span>, second_nb, game_panel_tp)</span>
-<span id="cb108-6"><a href="#cb108-6" aria-hidden="true" tabindex="-1"></a>model_log</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
->>>>>>> 93c6c4557fc3486b7aa47a5aed0b46ac7faa21f7
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb111"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb111-1"><a href="#cb111-1" aria-hidden="true" tabindex="-1"></a><span class="co"># for example</span></span>
+<span id="cb111-2"><a href="#cb111-2" aria-hidden="true" tabindex="-1"></a>second_nb <span class="ot">&lt;-</span> <span class="fu">update</span>(base_nb, . <span class="sc">~</span> . <span class="sc">+</span> <span class="fu">log1p</span>(dist_linc_mi))</span>
+<span id="cb111-3"><a href="#cb111-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb111-4"><a href="#cb111-4" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. log it: this adds one row to model_log</span></span>
+<span id="cb111-5"><a href="#cb111-5" aria-hidden="true" tabindex="-1"></a>model_log <span class="ot">&lt;-</span> <span class="fu">log_model</span>(model_log, <span class="st">"second_nb"</span>, <span class="st">"log distance to Linc"</span>, second_nb, game_panel_tp)</span>
+<span id="cb111-6"><a href="#cb111-6" aria-hidden="true" tabindex="-1"></a>model_log</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 8 × 4
   model     added                                                  cv_rmse notes
@@ -1816,11 +1728,7 @@ Attaching package: 'rlang'</code></pre>
 </div>
 </div>
 <div class="cell">
-<<<<<<< HEAD
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb112"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb112-1"><a href="#cb112-1" aria-hidden="true" tabindex="-1"></a>model_log</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-=======
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb110"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb110-1"><a href="#cb110-1" aria-hidden="true" tabindex="-1"></a>model_log</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
->>>>>>> 93c6c4557fc3486b7aa47a5aed0b46ac7faa21f7
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb113"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb113-1"><a href="#cb113-1" aria-hidden="true" tabindex="-1"></a>model_log</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code># A tibble: 8 × 4
   model     added                                                  cv_rmse notes
@@ -1834,11 +1742,7 @@ Attaching package: 'rlang'</code></pre>
 7 nb6       + wind                                                1.27e+77 ""   
 8 second_nb log distance to Linc                                  1.32e- 1 ""   </code></pre>
 </div>
-<<<<<<< HEAD
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb114"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb114-1"><a href="#cb114-1" aria-hidden="true" tabindex="-1"></a><span class="co">#model_log &lt;- model_log[-1, ]</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-=======
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb112"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb112-1"><a href="#cb112-1" aria-hidden="true" tabindex="-1"></a><span class="co">#model_log &lt;- model_log[-1, ]</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
->>>>>>> 93c6c4557fc3486b7aa47a5aed0b46ac7faa21f7
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb115"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb115-1"><a href="#cb115-1" aria-hidden="true" tabindex="-1"></a><span class="co">#model_log &lt;- model_log[-1, ]</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>
 </section>
