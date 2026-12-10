@@ -2,6 +2,10 @@
 
 **Team name:** TinyEagles™
 
+**Link to .qmd writeup:** <https://chlauryn.github.io/ppa-final/download_crashes.html>
+
+**Link to repo:** <https://github.com/chlauryn/ppa-final>
+
 ## Executive Summary
 
 This tool was developed to aid traffic officers, police units, and ambulances in efficiently addressing parts of Philadelphia that need them most on Eagles game days. Currently, game day traffic help is directed around Lincoln Financial Field and the stadium district. 
@@ -19,7 +23,7 @@ The biggest limitation in the tool is the data behind it. Public city crash reco
 ## Repository Structure
 
 | File | Description |
-|----|----|
+|------------------------------------|------------------------------------|
 | `Download_crashes.html` | Main write-up |
 | `Download_crashes.qmd` | Source code for the write-up |
 | `Crashes_games.csv` | Information for every crash, including outside predictors such as temperature and wind |
