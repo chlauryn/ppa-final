@@ -19,7 +19,7 @@ The biggest limitation in the tool is the data behind it. Public city crash reco
 ## Repository Structure
 
 | File | Description |
-|------------------------------------|------------------------------------|
+|----|----|
 | `Download_crashes.html` | Main write-up |
 | `Download_crashes.qmd` | Source code for the write-up |
 | `Crashes_games.csv` | Information for every crash, including outside predictors such as temperature and wind |
