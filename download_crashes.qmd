@@ -42,7 +42,7 @@ Philadelphia has joined the **Vision Zero** initiative to eliminate traffic deat
 
 Earlier work predicts traffic congestion after big sporting events ([ArcGIS StoryMap](https://storymaps.arcgis.com/stories/3bf6d7127eac44ef9535fa49c4b6f814)). We focus on crashes instead, with special attention to major routes serving the Linc (Broad Street, Pattison Avenue, Packer Avenue, I-95 and I-76) ([Philly Injury Law](https://philly-injury-law.com/blog/do-eagles-game-days-lead-to-more-philadelphia-crashes/)).
 
-The output is a model that predicts crashes per \_\_\_ft hexagonal grid cell on game days, added up to the city's 65 Police Service Areas (PSAs) so it can be used for game-day deployment of traffic, signal, and EMS resources.
+The output is a model that predicts crashes per 0.5mi hexagonal grid cell on game days, added up to the city's 65 Police Service Areas (PSAs) so it can be used for game-day deployment of traffic, signal, and EMS resources.
 
 ## Pipeline
 
@@ -52,10 +52,8 @@ The output is a model that predicts crashes per \_\_\_ft hexagonal grid cell on 
 | 2    | Extract Eagles game days vs normal days |
 | 3    | Compare Eagle game days vs normal days  |
 | 4    | LISA hotspots                           |
-| 5    | Add predictors for Poisson distribution |
-| 6    | Check relevance of Poisson distribution |
-| 7    | Fit poisson/negative binomial           |
-| 8    | Aggregate to Police Service Areas       |
+| 5    | Check relevance of Poisson distribution |
+| 6    | Fit poisson/negative binomial           |
 
 # Setting Up Environment
 

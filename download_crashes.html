@@ -2426,7 +2426,7 @@ window.Quarto = {
 <section id="how-can-modeling-help" class="level1">
 <h1>How can modeling help?</h1>
 <p>Earlier work predicts traffic congestion after big sporting events (<a href="https://storymaps.arcgis.com/stories/3bf6d7127eac44ef9535fa49c4b6f814">ArcGIS StoryMap</a>). We focus on crashes instead, with special attention to major routes serving the Linc (Broad Street, Pattison Avenue, Packer Avenue, I-95 and I-76) (<a href="https://philly-injury-law.com/blog/do-eagles-game-days-lead-to-more-philadelphia-crashes/">Philly Injury Law</a>).</p>
-<p>The output is a model that predicts crashes per ___ft hexagonal grid cell on game days, added up to the city’s 65 Police Service Areas (PSAs) so it can be used for game-day deployment of traffic, signal, and EMS resources.</p>
+<p>The output is a model that predicts crashes per 0.5mi hexagonal grid cell on game days, added up to the city’s 65 Police Service Areas (PSAs) so it can be used for game-day deployment of traffic, signal, and EMS resources.</p>
 <section id="pipeline" class="level2">
 <h2 class="anchored" data-anchor-id="pipeline">Pipeline</h2>
 <table class="caption-top table">
@@ -2455,19 +2455,11 @@ window.Quarto = {
 </tr>
 <tr class="odd">
 <td>5</td>
-<td>Add predictors for Poisson distribution</td>
+<td>Check relevance of Poisson distribution</td>
 </tr>
 <tr class="even">
 <td>6</td>
-<td>Check relevance of Poisson distribution</td>
-</tr>
-<tr class="odd">
-<td>7</td>
 <td>Fit poisson/negative binomial</td>
-</tr>
-<tr class="even">
-<td>8</td>
-<td>Aggregate to Police Service Areas</td>
 </tr>
 </tbody>
 </table>
