@@ -1287,3 +1287,62 @@ model_log <- log_model(model_log, "final_model", "base predictors, log HIN feet"
 
 model_log
 ```
+
+**Model coefficients:**
+
+*Confidence intervals are Wald intervals on a 95% confidence. `ci_low` and `ci_high` are the lower and upper ends of the range of values that is considered believable.*
+
+```{r}
+library(MASS)
+
+nb_final <- glm.nb(final_model, data = game_panel_tp)
+
+coef_tbl <- tibble(term     = names(coef(nb_final)),
+                   beta     = coef(nb_final),
+                   exp_beta = exp(coef(nb_final)),
+                   se       = sqrt(diag(vcov(nb_final)))) %>%
+  mutate(p_value = 2 * pnorm(-abs(beta / se)),
+         ci_low  = exp(beta - 1.96 * se),
+         ci_high = exp(beta + 1.96 * se)) %>%
+  mutate(across(where(is.numeric), ~ round(.x, 3)))
+
+print(coef_tbl, n = Inf)
+```
+
+::: callout-important
+Example of interpretation: `dist_linc_mi` coefficient = -0.0166. The exponent of that is **0.847**. For every mile closer to Lincoln Financial Field, the expected crash rate on game days increases by (1-0.847) = 15%, holding the other predictors constant.
+:::
+
+Overall, there is a range of impacts of each predictor. It seems like time period does not matter because the p-value is very high, but it is still worth including for better prediction on unseen data.
+
+Each mile closer to the Linc brings about 15% more crashes (0.85x per mile), and doubling the feet of High Injury Network in a cell raises crashes by roughly 11%, which tells us game-day crashes land on roads that are already dangerous. Warm days are worse too, with each extra degree adding about 3.5%. Liquor licenses were not significant (1.007x), so the bar story we expected does not hold up. People are more likely driving to watch parties and homes than stumbling out of bars.
+
+By district, the Northeast stands out again: Lower Northeast (3.7x), Upper Northwest (3.5x) and North Delaware (3.4x) are all significantly higher than Center City, while Lower South, home of the stadium, is just 0.28x once distance is controlled for. That likely reflects the traffic control already in place around the Linc. The district confidence intervals are wide, so we read them as a guide to where to look, not as exact multipliers.
+
+## Statement of contribution
+
++------------------+--------------------------------------------------------------------------------------+
+| Group Member     | Responsibilities                                                                     |
++==================+======================================================================================+
+| Lauryn Chan      | - created the pipeline                                                               |
+|                  |                                                                                      |
+|                  | - downloaded and cleaned initial crash and nfl data                                  |
+|                  |                                                                                      |
+|                  | - LISA hotspots and Poisson distribution                                             |
+|                  |                                                                                      |
+|                  | - wrote Limitations                                                                  |
++------------------+--------------------------------------------------------------------------------------+
+| Carenna Thompson | - buffered Liquor licences                                                           |
+|                  |                                                                                      |
+|                  | - cleaned and assigned crashes to near the High Injury network                       |
+|                  |                                                                                      |
+|                  | - wrote executive summary, applications to the city, and outlined winners and losers |
++------------------+--------------------------------------------------------------------------------------+
+| Cindy Trac       | - cleaned and coded time and temperature of crash data                               |
+|                  |                                                                                      |
+|                  | - transformed and wrote the final model                                              |
+|                  |                                                                                      |
+|                  | - created final dashboard                                                            |
+|                  |                                                                                      |
+|                  | - designed and edited slideshow presentation                                         |
++------------------+--------------------------------------------------------------------------------------+

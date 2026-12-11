@@ -2,6 +2,10 @@
 
 **Team TinyEagles™** - Lauryn Chan, Carenna Thompson, Cindy Trac
 
+**Link to .qmd writeup:** <https://chlauryn.github.io/ppa-final/download_crashes.html>
+
+**Link to repo:** <https://github.com/chlauryn/ppa-final>
+
 ## Executive Summary
 
 **This tool was developed to aid traffic officers, police units, and ambulances in efficiently addressing parts of Philadelphia that need them most on Eagles game days.** Currently, game day traffic help is directed around Lincoln Financial Field and the stadium district. 
