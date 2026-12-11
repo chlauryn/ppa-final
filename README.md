@@ -47,19 +47,3 @@ The people who gain most from this tool live in neighborhoods that current inves
 The City of Philadelphia gains because it can save money by putting limited staff where they are most needed. The biggest risk falls on neighborhoods with many bars, which the tool flags as higher risk and which could draw more police attention. That is why we recommend using the tool to plan signals, street safety measures, ambulance placement and sobriety checkpoints, not to stop individual drivers.
 
 When the tool is wrong, the cost falls hardest on places the data undercounts. State records leave out minor crashes with no injury or tow truck, so blocks where fender-benders are common may look safer than they are. About half of game-day crashes had no recorded time, so the tool can misjudge whether an area's danger comes before, during or after the game, and crews could arrive at the wrong hour. It also learned from the same areas it predicts, so it is least reliable where traffic has recently changed. To catch these errors early, PennDOT should retrain the tool every season on its full crash records with exact dates and times. The City should also check each year whether the tool misses more often in some neighborhoods than in others.
-
-## Limitations
-
-**Traffic Data** - PennDOT does not disclose specific dates of crashes in their public car crashes dataset. Many crashes also did not include the specific time of day of the crash. This forced us to filter out data that was missing this information. Because no specific dates were included in the data set, we also were limited in which game day data we could use. We had to be sure that a crash fell on an actual game day.
-
-**Weather Data** - We were able to source weather data from the NFL data set. However, weather information was not provided for the rest of the crashed. Since we didn't have specific dates of crashes, we could not cross reference the crashes with other datasets that had weather condition. We used mean_temp and wind to stand in for weather.
-
-## Statement of Contribution
-
-All team members meaningfully contributed to the idea and execution of this project.
-
-| Team Member | Contributions |
-|-------------|---------------|
-| Lauryn      |               |
-| Carenna     |               |
-| Cindy       |               |

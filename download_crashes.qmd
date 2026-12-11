@@ -1319,22 +1319,30 @@ Each mile closer to the Linc brings about 15% more crashes (0.85x per mile), and
 
 By district, the Northeast stands out again: Lower Northeast (3.7x), Upper Northwest (3.5x) and North Delaware (3.4x) are all significantly higher than Center City, while Lower South, home of the stadium, is just 0.28x once distance is controlled for. That likely reflects the traffic control already in place around the Linc. The district confidence intervals are wide, so we read them as a guide to where to look, not as exact multipliers.
 
-## Statement of contribution
+# 7. Limitations
+
+**Traffic Data** - PennDOT does not disclose specific dates of crashes in their public car crashes dataset. Many crashes also did not include the specific time of day of the crash. This forced us to filter out data that was missing this information. Because no specific dates were included in the data set, we also were limited in which game day data we could use. We had to be sure that a crash fell on an actual game day.
+
+**Weather Data** - We were able to source weather data from the NFL data set. However, weather information was not provided for the rest of the crashed. Since we didn't have specific dates of crashes, we could not cross reference the crashes with other datasets that had weather condition. We used mean_temp and wind to stand in for weather.
+
+# 8. Statement of Contributions
+
+All team members meaningfully contributed to the idea and execution of this project.
 
 +------------------+--------------------------------------------------------------------------------------+
 | Group Member     | Responsibilities                                                                     |
 +==================+======================================================================================+
 | Lauryn Chan      | - created the pipeline                                                               |
 |                  |                                                                                      |
-|                  | - downloaded and cleaned initial crash and nfl data                                  |
+|                  | - downloaded and cleaned initial crash and NFL data                                  |
 |                  |                                                                                      |
 |                  | - LISA hotspots and Poisson distribution                                             |
 |                  |                                                                                      |
-|                  | - wrote Limitations                                                                  |
+|                  | - wrote limitations                                                                  |
 +------------------+--------------------------------------------------------------------------------------+
-| Carenna Thompson | - buffered Liquor licences                                                           |
+| Carenna Thompson | - buffered liquor licences                                                           |
 |                  |                                                                                      |
-|                  | - cleaned and assigned crashes to near the High Injury network                       |
+|                  | - cleaned and assigned crashes to near the High Injury Network                       |
 |                  |                                                                                      |
 |                  | - wrote executive summary, applications to the city, and outlined winners and losers |
 +------------------+--------------------------------------------------------------------------------------+
@@ -1342,7 +1350,7 @@ By district, the Northeast stands out again: Lower Northeast (3.7x), Upper North
 |                  |                                                                                      |
 |                  | - transformed and wrote the final model                                              |
 |                  |                                                                                      |
-|                  | - created final dashboard                                                            |
+|                  | - created dashboard mockup                                                           |
 |                  |                                                                                      |
 |                  | - designed and edited slideshow presentation                                         |
 +------------------+--------------------------------------------------------------------------------------+
