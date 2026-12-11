@@ -2380,6 +2380,8 @@ window.Quarto = {
   <li><a href="#f.-transforming-variables-and-new-equations" id="toc-f.-transforming-variables-and-new-equations" class="nav-link" data-scroll-target="#f.-transforming-variables-and-new-equations">6f. Transforming variables and new equations</a></li>
   <li><a href="#g.-final-model" id="toc-g.-final-model" class="nav-link" data-scroll-target="#g.-final-model">6g. Final Model</a></li>
   </ul></li>
+  <li><a href="#limitations" id="toc-limitations" class="nav-link" data-scroll-target="#limitations">7. Limitations</a></li>
+  <li><a href="#statement-of-contributions" id="toc-statement-of-contributions" class="nav-link" data-scroll-target="#statement-of-contributions">8. Statement of Contributions</a></li>
   </ul>
 </nav>
 </div>
@@ -4108,6 +4110,15 @@ Writing 15876 features with 14 fields and geometry type Polygon.</code></pre>
 </div>
 </div>
 </section>
+</section>
+<section id="limitations" class="level1">
+<h1>7. Limitations</h1>
+<p><strong>Traffic Data</strong> - PennDOT does not disclose specific dates of crashes in their public car crashes dataset. Many crashes also did not include the specific time of day of the crash. This forced us to filter out data that was missing this information. Because no specific dates were included in the data set, we also were limited in which game day data we could use. We had to be sure that a crash fell on an actual game day.</p>
+<p><strong>Weather Data</strong> - We were able to source weather data from the NFL data set. However, weather information was not provided for the rest of the crashed. Since we didn’t have specific dates of crashes, we could not cross reference the crashes with other datasets that had weather condition. We used mean_temp and wind to stand in for weather.</p>
+</section>
+<section id="statement-of-contributions" class="level1">
+<h1>8. Statement of Contributions</h1>
+<p>All team members meaningfully contributed to the idea and execution of this project.</p>
 </section>
 
 </main>
