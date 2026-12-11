@@ -46,16 +46,27 @@ The output is a model that predicts crashes per 0.5mi hexagonal grid cell on gam
 
 ## Pipeline
 
-| Step | Action                                  |
-|------|-----------------------------------------|
-| 1    | Pull data                               |
-| 2    | Extract Eagles game days vs normal days |
-| 3    | Compare Eagle game days vs normal days  |
-| 4    | LISA hotspots                           |
-| 5    | Check relevance of Poisson distribution |
-| 6    | Fit poisson/negative binomial           |
++---------+---------------------------------------------------------------------------------------------------+
+| Step    | Action                                                                                            |
++=========+===================================================================================================+
+| 1       | Pull data                                                                                         |
++---------+---------------------------------------------------------------------------------------------------+
+| 2       | Extract Eagles game days vs normal days                                                           |
++---------+---------------------------------------------------------------------------------------------------+
+| 3       | Compare Eagle game days vs normal days                                                            |
++---------+---------------------------------------------------------------------------------------------------+
+| 4       | LISA hotspots                                                                                     |
++---------+---------------------------------------------------------------------------------------------------+
+| 5       | Retrieving predictors for Poisson/negative binomial                                               |
++---------+---------------------------------------------------------------------------------------------------+
+| 6       | Check applicability of Poisson distribution, fit appropriate model (NB), and transform variables. |
++---------+---------------------------------------------------------------------------------------------------+
+| 7       | Limitations                                                                                       |
++---------+---------------------------------------------------------------------------------------------------+
+| 8       | Statement of contribution                                                                         |
++---------+---------------------------------------------------------------------------------------------------+
 
-# Setting Up Environment
+# 0. Setting Up Environment
 
 ```{r}
 library(sf); library(dplyr); library(purrr); library(jsonlite); library(tidyverse)
@@ -180,7 +191,7 @@ The Eagles schedule was loaded using the package `nflreadr.`
 
 - Game data with attendance is downloaded from:
   - <https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv>
-  - Tiny Tuesday's NFL attendance data, scraped from Pro Football Reference: <https://raw.githubusercontent.com/rfordatascience/tidytuesday/master/data/2020/2020-02-04/attendance.csv>
+  - `tinytuesday's` NFL attendance data, scraped from Pro Football Reference: <https://raw.githubusercontent.com/rfordatascience/tidytuesday/master/data/2020/2020-02-04/attendance.csv>
 
 **PennDOT hides specific crash dates. They only provide the day of the week and month that a crash happens in a certain year. We estimate whether the crash date was a game day by:**
 
@@ -399,7 +410,17 @@ write_csv(crashes_games, "phl_crashes_2007_2024_eagles_factors.csv")
 
 In the above csv, every row is one crash. We will keep only crashes that definitely happened on a game-day (`date_status == 'flag_certain'`)
 
-There are a total of 11 dates that are certainly game-days, resulting in 119,593 cells which is enough for analysis.
+```{r}
+# count no. of certain game dates
+cell_factors |>
+  filter(eagles_game_day == 1, crash_year >= 2011) |>
+  summarise(groups = n(), dates = sum(n_dates))
+
+#count no. of cells for each date_status
+count(filter(crashes_games, crash_year >= 2011), date_status)
+```
+
+There are a total of 31 dates that are certainly game-days, resulting in 119,593 cells which is enough for analysis.
 
 # 3. Compare avg crashes for Eagle game days vs normal days
 
@@ -590,7 +611,7 @@ Broad Street, Pattison Avenue, Packer Avenue, I-95 and I-76 are the main routes 
 
 # 4. LISA hotspots
 
-We will just use a fishnet (hexagonal) size as 0.5 miles, which results in 756 cells.
+We will use a 500ft grid to calculate LISA hotspots, which results in 756 cells.
 
 ```{r}
 philly <- tigris::places("PA", year = 2023, progress_bar = FALSE) |>
@@ -782,14 +803,14 @@ ggplot() +
 ggsave("lisa_clusters_map.png", width = 8, height = 8, dpi = 300)
 ```
 
-# 5. Poisson Distribution
+# 5. Poisson/Negative Binomial Distribution
 
 **Predictors**
 
 They are tailored to conditions that PennDOT can use to predict crash locations in each hexagon (within their Police Service Area)
 
 - `dist_linc_mi`: miles from the hexagon centroid to Lincoln Financial Field
-- `___`: Whether the hexagon centroid is within 100ft of a Vision Zero route (binary)
+- `hin2020_ft`: Whether the hexagon centroid is within 100ft of a Vision Zero route (binary)
 - `liquor_level`: Number of liquor licenses within 1000ft of the hexagon centroid (OpenStreetMap) (e.g. hotels, liquor store, pub)
 - `hour_of_day`
 - `weather`
@@ -799,23 +820,9 @@ They are tailored to conditions that PennDOT can use to predict crash locations 
     - for game_status == after, `game_outcome`: whether the Eagles won or lost
   - `mean_attendance:` Attendance number for the game
 
-## 5a. Checking Poisson Assumptions
-
-```{r}
-c(mean = mean(fishnet$crashes_total), variance = var(fishnet$crashes_total))
-```
-
-```{r}
-hist(fishnet$crashes_total)
-```
-
-The variance is 3x bigger than the mean, hence there is overdispersion and we should fit a negative binomial regression.
-
-# 6. Negative Binomial Regression
-
 On each fishnet grid, we calculate our predictors.
 
-## 6a. Liquor licenses
+## 5a. Liquor licenses
 
 No. of liquor licenses within each 0.5mi hexagon
 
@@ -858,7 +865,7 @@ hex_half %>%
   head(10)
 ```
 
-## 6b. Near Vision Zero network
+## 5b. Near Vision Zero network
 
 A binary output is produced whether the hexagon centroid is within a 100ft to a vision zero network (high injury network), which indicates how risky of an area it is to a crash.
 
@@ -901,7 +908,7 @@ hex_half %>%
 
 Each row is one hexagon with a specific condition. the same hexagon might appear with different conditions e.g. time of day\
 
-## 6c. Others
+## 5c. Others
 
 columns for
 
@@ -1015,9 +1022,9 @@ hex_half %>%
   st_write("hexagons_predictors.geojson", delete_dsn = TRUE)
 ```
 
-## 6e. Fit Base Negative Binomial Model
+## 5e.  Time-period (before/during/after kickoff)
 
-First need to mutate hour to calculate when crash occurred on game day.
+Mutate hour to calculate when crash occurred on game day.
 
 ```{r}
 game_panel_tp <- game_panel_tp %>%
@@ -1043,7 +1050,30 @@ game_panel_tp_sf <- hex_half %>%
 st_write(game_panel_tp_sf, "game_panel_timeperiod.geojson", delete_dsn = TRUE)
 ```
 
-Define cross-validation using Leave One District Out
+# 6. Checking Poisson Assumptions
+
+```{r}
+# across all crashes
+c(mean = mean(fishnet$crashes_total), variance = var(fishnet$crashes_total))
+```
+
+```{r}
+# across game day crashes only
+c(mean = mean(game_panel_tp$crashes), variance = var(game_panel_tp$crashes))
+```
+
+```{r}
+#histogram of game day crashes
+hist(fishnet$crashes)
+```
+
+The variance is only slightly larger than the mean for game day crashes which means a Poisson distribution is applicable. However over all Sunday crash counts (crash_total), the variance is 3x the size of the mean. We will use the **negative binomial regression instead** so that the model can be applied to other conditions where crash counts are more spread out (e.g. for smaller time windows, Sixers games). NB Regression reduces to Poisson when there is no extra variance, so there is not much change in accuracy and makes the model more reusable.
+
+## 6a. Fit Base Negative Binomial Model
+
+### Define cross-validation using Leave One Game Month Out:
+
+The cross validation leaves one game month out at a time (LOOCV). This is similar to having to forecast next month's games.
 
 ```{r}
 # define check_na
@@ -1114,7 +1144,7 @@ model_log <- log_model(model_log, "base_nb", "base predictors", base_nb, game_pa
 model_log
 ```
 
-## 6f. Transforming variables and new equations
+## 6b. Transforming variables and new equations
 
 The negative binomial regression follows a log link equation where:
 
@@ -1238,7 +1268,7 @@ nb5 <- crashes ~ time_period + district + dist_linc_mi + mean_temp + I(mean_temp
   log1p(liquor_hex) + log1p(hin2020_ft) +
   offset(log(n_dates * period_hours))
 
-model_log <- log_model(model_log, "nb5", "base predictors + transformed var + quadratic temp term", nb5, game_panel_tp, "lowest RMSE so far")
+model_log <- log_model(model_log, "nb5", "base predictors + transformed var + quadratic temp term", nb5, game_panel_tp, "worsened RMSE")
 
 # adding wind
 nb6 <- crashes ~ time_period + district + dist_linc_mi + I(dist_linc_mi^2) + mean_temp + I(mean_temp^2) + mean_wind +
@@ -1257,7 +1287,7 @@ model_log
 #model_log <- list()
 ```
 
-## 6g. Final Model
+## 6c. Final Model
 
 Our final model uses the following variables:
 
@@ -1274,6 +1304,8 @@ Our final model uses the following variables:
 - `log1p(hin2020_ft)`
 
 - `offset(log(n_dates * period_hours))`
+
+*nb3 was chosen as it had the lowest RMSE and had interpretable predictors.*
 
 ```{r}
 # MODEL WITH LOWEST RMSE
@@ -1308,7 +1340,7 @@ print(coef_tbl, n = Inf)
 ```
 
 ::: callout-important
-Example of interpretation: `dist_linc_mi` coefficient = -0.0166. The exponent of that is **0.847**. For every mile closer to Lincoln Financial Field, the expected crash rate on game days increases by (1-0.847) = 15%, holding the other predictors constant.
+Example of interpretation: `dist_linc_mi` coefficient = -0.166. The exponent of that is **0.847**. For every mile closer to Lincoln Financial Field, the expected crash rate on game days increases by (1-0.847) = 15%, holding the other predictors constant.
 :::
 
 Overall, there is a range of impacts of each predictor. It seems like time period does not matter because the p-value is very high, but it is still worth including for better prediction on unseen data.
